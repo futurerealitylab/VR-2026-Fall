@@ -1,5 +1,5 @@
 import * as cg from '../render/core/cg.js';
-import { videoBackground } from '../render/core/videoBackground.js';
+import { videoBackground2 } from '../render/core/videoBackground2.js';
 import { matchCurves } from '../render/core/matchCurves3D.js';
 
 window.cs1 = { strokes: [], keys: {}, m: cg.mIdentity() };
@@ -8,8 +8,9 @@ export const init = async model => {
    window.interactMode = 4;
    let isComputer = navigator.userAgent.toLowerCase().includes('33.0.0');
 
+   let bgObj;
    if (isComputer) {
-      await videoBackground(model);
+      bgObj = await videoBackground2(model);
       header.hidden = true;
       window.isBackFace = true;
    }
