@@ -22,9 +22,17 @@ let addDoc = (pos,text) => te2.doc.push({
    col: 0,
    row: 0,
    pos: pos,
+   needToRemesh: false,
 });
 
-window.te2 = { id: 0, mouseX: 0, mouseY: 0, needToUpdate: true, doc: [] };
+window.te2 = {
+   id: 0,
+   mouseX: 0,
+   mouseY: 0,
+   mode: 0,
+   needToUpdate: true,
+   doc: []
+};
 
 addDoc([-.5,1.5,0], 'Window 0');
 addDoc([ .5,1.5,0], 'Window 1');
@@ -44,10 +52,10 @@ export const init = async model => {
 
    // DEFINE A NEW TEXT MESH FORM WITH nCols AND nRows
 
-   let defineTextMesh = (id, nCols, nRows) => {
+   let defineTextMesh = id => {
       let vertexData = [];
-      for (let row = 0 ; row < nRows ; row++)
-      for (let col = 0 ; col < nCols ; col++) {
+      for (let row = 0 ; row < doc(id).nRows ; row++)
+      for (let col = 0 ; col < doc(id).nCols ; col++) {
 	 vertexData.push(
             [col  ,-2*row  ,0, 0,0,1, 0,0],
 	    [col  ,-2*row-2,0, 0,0,1, 0,1],
@@ -124,14 +132,14 @@ export const init = async model => {
    // CUSTOM SHADER TO DISPLAY WHITE TEXT AGAINST A TRANSPARENT BACKGROUND
 
    for (let i = 0 ; i < te2.doc.length ; i++) {
-      defineTextMesh(i, doc(i).nCols, doc(i).nRows);
+      defineTextMesh(i);
       let obj = model.add(form(i)).txtr(15).flag('uText');
       obj.customShader(`
          uniform int uText, uFocus;
          ----------------------------------
          if (uText==1) {
 	    color = vec3(1);
-            opacity = texture(uSampler[15],uv).r < .5 ? 1. : uFocus==1 ? .6 : .4;
+            opacity = texture(uSampler[15],uv).r < .5 ? 1. : uFocus==1 ? .7 : .5;
          }
       `);
       setText(i);
@@ -143,6 +151,10 @@ export const init = async model => {
 
    let updateText = () => {
       let id = te2.id;
+      if (clientID != clients[0] && doc(id).needToRemesh) {
+	 defineTextMesh(id);
+         doc(id).needToRemesh = false;
+      }
       C = [];
       let c = 0;
       let lines = doc(id).text.split('\n');
@@ -244,10 +256,11 @@ export const init = async model => {
          switch (key) {
 	 case '≠': doc(id).fontHeight *= Math.pow(2,1/7); break;
 	 case '–': doc(id).fontHeight /= Math.pow(2,1/7); break;
-	 case 'ArrowUp'   : defineTextMesh(id, doc(id).nCols, ++doc(id).nRows); break;
-	 case 'ArrowDown' : defineTextMesh(id, doc(id).nCols, --doc(id).nRows); break;
-	 case 'ArrowLeft' : defineTextMesh(id, --doc(id).nCols, doc(id).nRows); break;
-	 case 'ArrowRight': defineTextMesh(id, ++doc(id).nCols, doc(id).nRows); break;
+	 case 'ç': te2.mode = 1 - te2.mode; break;
+	 case 'ArrowDown' : doc(id).nRows--; defineTextMesh(id); doc(id).needToRemesh = true; break;
+	 case 'ArrowUp'   : doc(id).nRows++; defineTextMesh(id); doc(id).needToRemesh = true; break;
+	 case 'ArrowLeft' : doc(id).nCols--; defineTextMesh(id); doc(id).needToRemesh = true; break;
+	 case 'ArrowRight': doc(id).nCols++; defineTextMesh(id); doc(id).needToRemesh = true; break;
 	 default: return;
 	 }
          updateText();
@@ -311,15 +324,31 @@ export const init = async model => {
          updateText();
          te2.needToUpdate = false;
       }
-      for (let i = 0 ; i < te2.doc.length ; i++) {
-         model.child(i).identity()
-	               .move(doc(i).pos)
-		       .move(0,0,.001 * i)
-		       .scale(doc(i).fontHeight/2)
-	               .move(-doc(i).nCols/2,0,0)
-		       .flag('uFocus', i == te2.id);
+      if (clientID != clients[0] && te2.mode == 1) {
+         for (let i = 0 ; i < te2.doc.length ; i++)
+            model.child(i).identity()
+	                  .turnY(-doc(i).pos[0],0,0)
+	                  .move(0,0,-1)
+	                  .move(0,doc(i).pos[1],doc(i).pos[2] + .0001 * i)
+		          .scale(doc(i).fontHeight/2)
+	                  .move(-doc(i).nCols/2,0,0)
+		          .flag('uFocus', i == te2.id);
+         crosshairs.identity()
+	           .turnY(-te2.mouseX)
+	           .move(0,0,-1)
+		   .move(0,te2.mouseY,.0005)
+		   .scale(doc(te2.id).fontHeight);
       }
-      crosshairs.identity().move(te2.mouseX,te2.mouseY,.0005).scale(doc(te2.id).fontHeight);
+      else {
+         for (let i = 0 ; i < te2.doc.length ; i++)
+            model.child(i).identity()
+	                  .move(doc(i).pos)
+		          .move(0,0,.001 * i)
+		          .scale(doc(i).fontHeight/2)
+	                  .move(-doc(i).nCols/2,0,0)
+		          .flag('uFocus', i == te2.id);
+         crosshairs.identity().move(te2.mouseX,te2.mouseY,.0005).scale(doc(te2.id).fontHeight);
+      }
    });
 }
 

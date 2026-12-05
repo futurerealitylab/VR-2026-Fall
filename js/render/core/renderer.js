@@ -444,6 +444,7 @@ precision highp float; // HIGH PRECISION FLOATS
 
  uniform int uMirrored;
  uniform int uTexture;
+ uniform int uText;
  uniform int uTxtr;
  uniform int uBumpTexture;
  uniform int uBumpTxtr;
@@ -753,6 +754,11 @@ vec3 lighting_contribution(
     if (uVideo == 0 && uAnidraw == 0 && uCustom == 1) {
       isLit = 1.0;
 ` + CUSTOM_FRAG_SHADER_CODE_MARKER + `
+    }
+
+    if (uText == 1) {
+       opacity = texture(uSampler[15],uv).r < .5 ? 1. : .5;
+       color = diffuse;
     }
     
     if (opacity == 0.)
@@ -1587,9 +1593,12 @@ export class Renderer {
       gl.enable(gl.BLEND);
       gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     }
-    gl.enable(gl.CULL_FACE);
-    gl.cullFace(gl.BACK);
-    //gl.disable(gl.CULL_FACE);
+    if (window.isBackFace)
+       gl.disable(gl.CULL_FACE);
+    else {
+       gl.enable(gl.CULL_FACE);
+       gl.cullFace(gl.BACK);
+    }
 
     window.clay.animate(views); 
     if (clay.handsWidget)

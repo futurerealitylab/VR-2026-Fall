@@ -311,6 +311,11 @@ export class InlineViewerHelper {
        }
     }
 
+    if (e.key == 'b') {
+       window.isBackFace = ! window.isBackFace;
+       return;
+    }
+
     if (e.key == 'h') {
        header.hidden = ! header.hidden;
        return;

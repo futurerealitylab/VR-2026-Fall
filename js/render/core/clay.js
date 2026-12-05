@@ -490,6 +490,130 @@ export function Clay(gl, canvas) {
       return typeName;
    }
 
+   this.textForm = (form, nCols, nRows) => {
+      let vertexData = [];
+      for (let row = 0 ; row < nRows ; row++)
+      for (let col = 0 ; col < nCols ; col++) {
+         vertexData.push(
+            [col  ,-2*row  ,0, 0,0,1, 0,0],
+            [col  ,-2*row-2,0, 0,0,1, 0,1],
+            [col+1,-2*row-2,0, 0,0,1, 1,1],
+
+            [col  ,-2*row  ,0, 0,0,1, 0,0],
+            [col+1,-2*row-2,0, 0,0,1, 1,1],
+            [col+1,-2*row  ,0, 0,0,1, 1,0],
+         );
+      }
+      clay.defineMesh(form, clay.trianglesMesh(vertexData));
+      let mesh = clay.getMesh(form);
+      mesh.nCols = nCols;
+      mesh.nRows = nRows;
+   }
+
+   this.textSet = (form, str) => {
+      let mesh = clay.getMesh(form);
+      let nCols = mesh.nCols, nRows = mesh.nRows;
+
+      // ERASE ANY PREVIOUS TEXT
+
+      for (let n = 6 ; n < mesh.length ; n += 16)
+         mesh[n] = mesh[n+1] = 0;
+
+      // TEXTURE SUCCESSIVE QUADS IN THE MESH BY ASCII CHARACTERS
+
+      for (let i=0, col=0, row=0 ; i < str.length ; i++, col++) {
+
+         let c = str.charCodeAt(i);
+
+         if (c == 10) {              // HANDLE LINE BREAK
+            if (++row >= nRows)
+               break;
+            col = -1;
+            continue;
+         }
+
+         if (col >= nCols)           // CHARACTERS OFF TO THE RIGHT
+            continue;                // ARE JUST IGNORED
+
+         let u0 = ((c-32) % 12     ) / 12+.01, u1 = u0 + 1 / 12-.01;
+         let v0 = ((c-32) / 12 >> 0) /  8, v1 = v0 + 1 /  8;
+
+         let n = 6 * 16 * (nCols * row + col) + 6;
+
+         mesh[n       ] = u0; mesh[n        + 1] = v0;
+         mesh[n + 1*16] = u0; mesh[n + 1*16 + 1] = v1;
+         mesh[n + 2*16] = u1; mesh[n + 2*16 + 1] = v1;
+
+         mesh[n + 3*16] = u0; mesh[n + 3*16 + 1] = v0;
+         mesh[n + 4*16] = u1; mesh[n + 4*16 + 1] = v1;
+         mesh[n + 5*16] = u1; mesh[n + 5*16 + 1] = v0;
+      }
+   }
+
+   this.textShader = obj => obj.txtr(15).flag('uText');
+
+   this.ribbonForm = (p, r=.01, id='') => {
+      let form = id + ':' + p.length;
+      let vertexData = [], y = [], z = [];
+      for (let n = 0 ; n < p.length ; n++) {
+         let x = cg.subtract(p[n==0?n:n-1], p[n==0?n+1:n]);
+         y.push(cg.scale(cg.normalize(cg.cross([0,0,1], x)),r));
+         z.push(cg.normalize(cg.cross(x, y[n])));
+      }
+      for (let n = 0 ; n < p.length-1 ; n++) {
+         let v00 = [ cg.subtract(p[n  ], y[n  ]), z[n  ], 0,0 ].flat();
+         let v10 = [ cg.subtract(p[n+1], y[n+1]), z[n+1], 0,0 ].flat();
+         let v01 = [ cg.add     (p[n  ], y[n  ]), z[n  ], 0,1 ].flat();
+         let v11 = [ cg.add     (p[n+1], y[n+1]), z[n+1], 0,1 ].flat();
+         vertexData.push(v01,v00,v10, v01,v10,v11);
+      }
+      clay.defineMesh(form, clay.trianglesMesh(vertexData));
+      return form;
+   }
+
+   this.strokeForm = (p, r=.01, id='') => {
+      const r3 = 1 / Math.sqrt(3);
+      const form = id + ':' + p.length;
+      let vertexData = [], y = [], z = [];
+      for (let n = 0 ; n < p.length ; n++) {
+         let x = cg.subtract(p[n==0?n:n-1], p[n==0?n+1:n]);
+         y.push(cg.normalize(cg.cross([0,0,1], x)));
+         z.push(cg.normalize(cg.cross(x, y[n])));
+      }
+      for (let i = 0 ; i < 6 ; i++) {
+         let v0 = (i-.5)/6, v = i/6, v1 = (i+.5)/6;
+         let c0 = Math.cos(2 * Math.PI * v0);
+         let s0 = Math.sin(2 * Math.PI * v0);
+         let c  = Math.cos(2 * Math.PI * v );
+         let s  = Math.sin(2 * Math.PI * v );
+         let c1 = Math.cos(2 * Math.PI * v1);
+         let s1 = Math.sin(2 * Math.PI * v1);
+         for (let n = 0 ; n < p.length-1 ; n++) {
+	    let u0 =  n   /(p.length-1);
+	    let u1 = (n+1)/(p.length-1);
+	    let y0 = cg.add(cg.scale(y[n  ], c), cg.scale(z[n  ],-s));
+	    let y1 = cg.add(cg.scale(y[n+1], c), cg.scale(z[n+1],-s));
+	    let z0 = cg.add(cg.scale(y[n  ], s), cg.scale(z[n  ], c));
+	    let z1 = cg.add(cg.scale(y[n+1], s), cg.scale(z[n+1], c));
+	    let d00 = cg.add(cg.scale(z0, r), cg.scale(y0,-r*r3));
+	    let d10 = cg.add(cg.scale(z1, r), cg.scale(y1,-r*r3));
+	    let d01 = cg.add(cg.scale(z0, r), cg.scale(y0, r*r3));
+	    let d11 = cg.add(cg.scale(z1, r), cg.scale(y1, r*r3));
+	    let N00 = cg.add(cg.scale(y[n  ], s0), cg.scale(z[n  ], c0));
+	    let N01 = cg.add(cg.scale(y[n  ], s1), cg.scale(z[n  ], c1));
+	    let N10 = cg.add(cg.scale(y[n+1], s0), cg.scale(z[n+1], c0));
+	    let N11 = cg.add(cg.scale(y[n+1], s1), cg.scale(z[n+1], c1));
+            let V00 = [ cg.add(p[n  ], d00), N00, u0,v0 ].flat();
+            let V10 = [ cg.add(p[n+1], d10), N10, u1,v0 ].flat();
+            let V01 = [ cg.add(p[n  ], d01), N01, u0,v1 ].flat();
+            let V11 = [ cg.add(p[n+1], d11), N11, u1,v1 ].flat();
+            vertexData.push(V01,V10,V00, V01,V11,V10);
+         }
+      }
+      clay.defineMesh(form, clay.trianglesMesh(vertexData));
+      return form;
+   }
+
 let udfTextIndex = 0;
 
 let M = new cg.Matrix();
@@ -1076,7 +1200,7 @@ let renderParticlesMesh = (mesh, mInv) => {
    mesh.order = order;
 }
 
-let createSquareMesh = (i,j,k, z) => {
+let createSquareMesh = (i,j,k, z, f) => {
    let A = []; A[i] = z; A[j] = -1; A[k] =  1;
    let B = []; B[i] = z; B[j] = -1; B[k] = -1;
    let C = []; C[i] = z; C[j] =  1; C[k] =  1;
@@ -1084,11 +1208,11 @@ let createSquareMesh = (i,j,k, z) => {
    let N = []; N[i] = z < 0 ? -1 : 1; N[j] = 0; N[k] = 0;
 
    let V = [];
-   let s = i==2 == z>=0;
-   V.push(vertexArray( A, N, [1,0,0], [s?0:0, s?0:1] ));
-   V.push(vertexArray( B, N, [1,0,0], [s?0:1, s?1:1] ));
-   V.push(vertexArray( C, N, [1,0,0], [s?1:0, s?0:0] ));
-   V.push(vertexArray( D, N, [1,0,0], [s?1:1, s?1:0] ));
+   let s = i==2 == z>=0 ? 1 : 0;
+   V.push(vertexArray( A, N, [1,0,0], [f ?  1  :  0 , s?0:1] ));
+   V.push(vertexArray( B, N, [1,0,0], [f ?  s  : 1-s, s?1:1] ));
+   V.push(vertexArray( C, N, [1,0,0], [f ? 1-s :  s , s?0:0] ));
+   V.push(vertexArray( D, N, [1,0,0], [f ?  0  :  1 , s?1:0] ));
 
    return new Float32Array(V.flat());
 }
@@ -1639,6 +1763,7 @@ function Blobs() {
    setFormMesh('pyramidZ' , pyramidZMesh);
 
    setFormMesh('square'  , createSquareMesh(2,0,1, 0));
+   setFormMesh('square2' , createSquareMesh(2,0,1, 0, 1));
    setFormMesh('sphere12', createMesh(12, 6, uvToSphere));
    setFormMesh('sphere6' , createMesh( 6, 3, uvToSphere));
    setFormMesh('sphere3' , createMesh( 3, 2, uvToSphere));
@@ -2191,7 +2316,7 @@ let fl = 5;                                                          // CAMERA F
 
       // HANDLE LOADING A NEW SCENE
 
-      if (window.vr && ! window.suppress_vrWidgets)
+      if (window.vr && ! window.suppress_vrWidgets && ! header.hidden)
          this.vrWidgets.identity();
       else
          this.vrWidgets.scale(0);

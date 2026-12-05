@@ -374,8 +374,8 @@ function runDemo(demo) {
       delete window.onSpeech;
       window.customShader = '';
       window.interactMode = 0;
+      window.isBackFace = false;
       window.clay.clayPgm.program = null;
-
 
       demo.ctx = {};
 

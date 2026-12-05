@@ -102,6 +102,15 @@ function MatchCurves() {
       }
       return dst;
    }
+
+   this.mirrorGlyphs = () => {
+      for (let k = 0 ; k < glyphs.length ; k++) {
+         let curves = glyphs[k].curves;
+         for (let i = 0 ; i < curves.length ; i++)
+         for (let n = 0 ; n < curves[i].length ; n++)
+            curves[i][n][0] *= -1;
+      }
+   }        
    
    this.glyph = k => glyphs[k];
    this.nGlyphs = () => glyphs.length;
