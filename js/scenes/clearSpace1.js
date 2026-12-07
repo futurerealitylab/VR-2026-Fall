@@ -22,9 +22,7 @@ export const init = async model => {
       clay.textForm(form, lines.length, maxChars);
       clay.textSet(form, text);
 
-      let obj = scene.add(form);
-      clay.textShader(obj, '.5');
-      return obj;
+      return scene.add(form).textShader();
    }
 
    let bgObj;          // bgObj APPEARS BEHIND THE PERSON IN THE VIDEO
@@ -68,9 +66,8 @@ export const init = async model => {
 
    let textForm = 'text object';
    clay.textForm(textForm, 10, 5);
-   let text = scene.add().move( .25,1.5,0).turnY(-.5);
-   clay.textShader(text, '.5');
-   text.add(textForm).scale(.02).move(-5,5,0);
+   let textObj = scene.add().move( .25,1.5,0).turnY(-.5);
+   textObj.add(textForm).textShader().scale(.02).move(-5,5,0);
    clay.textSet(textForm, "This is\nan example\nof a block\nof text\nto read.");
 
    // PRESS: START STROKE, DRAG: DRAW STROKE, CLICK: DELETE ALL STROKES

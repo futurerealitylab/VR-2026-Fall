@@ -3243,6 +3243,8 @@ function Node(_form) {
       return null;
    }
 
+   this.textShader = () => clay.textShader(this);
+
    // NEWER MULTI-TEXTURE-UNIT TEXTURE HANDLING
 
    this.setTxtr = (src, a, b) => {
