@@ -3325,7 +3325,7 @@ function Node(_form) {
             _canvas_txtr[txtr] = { src: src, counter: do_not_animate ? 1 : Number.MAX_SAFE_INTEGER };
       }
 
-      return txtr;
+      return this;
    }
 }
 

@@ -1,6 +1,9 @@
 import * as cg from '../render/core/cg.js';
 import { videoBackground2 } from '../render/core/videoBackground2.js';
 import { matchCurves } from '../render/core/matchCurves3D.js';
+import { virtualCursorOn, virtualCursorIsOn } from '../util/virtualCursor.js';
+
+virtualCursorOn(canvas);
 
 window.cs1 = { strokes: [], keys: {}, m: cg.mIdentity() };
 
@@ -8,8 +11,24 @@ export const init = async model => {
    window.interactMode = 4;
    let isComputer = navigator.userAgent.toLowerCase().includes('33.0.0');
 
-   let bgObj;
-   if (isComputer) {
+   // addTextObj IS USEFUL FOR ADDING DEBUGGING MESSAGES INTO THE 3D SCENE.
+
+   let addTextObj = text => {
+      let lines = text.split('\n'), maxChars = 0;
+      for (let n in lines)
+         maxChars = Math.max(maxChars, lines[n].length);
+
+      let form = 'TEXT' + text;
+      clay.textForm(form, lines.length, maxChars);
+      clay.textSet(form, text);
+
+      let obj = scene.add(form);
+      clay.textShader(obj, '.5');
+      return obj;
+   }
+
+   let bgObj;          // bgObj APPEARS BEHIND THE PERSON IN THE VIDEO
+   if (isComputer) {   // BUT IN FRONT OF A WHITE WALL OR WHITEBOARD.
       bgObj = await videoBackground2(model);
       header.hidden = true;
       window.isBackFace = true;
@@ -25,13 +44,23 @@ export const init = async model => {
       cube.push([ [v,-1,u], [v,1,u] ]);
       cube.push([ [-1,u,v], [1,u,v] ]);
    }
+   let drawnCube;
+
    matchCurves.addGlyphFromCurves('cube', square, (time, T) =>
-      matchCurves.animate(() => cube, cg.mRotateY(time/2), time, T));
+      matchCurves.animate( () => {
+         if (! drawnCube)
+	    drawnCube = scene.add('cube').opacity(.5);
+	 drawnCube.identity().move(T[0],T[1],T[2])
+	                     .scale(T[3],T[3],Math.min(1,time)*T[3]);
+      } )
+   );
 
    let scene = model.add().move (isComputer ? [0,-1,0] : [0,0,0])
                           .scale(isComputer ? [2,2,-1] : 1);
 
    let strokes = scene.add().color(0,0,0).dull();
+
+   // PLACE SOME EXAMPLE OBJECTS TO FLOAT IN THE SCENE (REMOVE LATER).
 
    let box = scene.add().move(-.25,1.5,0).turnY(.5).scale(.1,.1,.05);
    box.add('cube').move(0,0, .5).scale(1,1,.5).color(0,.5,1);
@@ -125,7 +154,28 @@ export const init = async model => {
       }
    }
 
+   let gestureType = -1, vcz = 0, vcs = [];
+
    model.animate(() => {
+
+      // USE THE COMPUTER TRACKPAD TO SET ONE OF 8 GESTURE TYPES
+      // BY STROKING IN ONE DIRECTION: E, NE, N, NW, W, SW, S, SE
+      // TO SET THE MEANING OF WHAT THE POINTING FINGER DOES IN XR.
+
+      if (virtualCursorIsOn(canvas)) {
+         if (canvas.vc.z && ! vcz)
+	    canvas.vc.x = canvas.vc.y = 0;
+         if (canvas.vc.z)
+	    vcs.push([canvas.vc.x,canvas.vc.y]);
+         if (! canvas.vc.z && vcz) {
+	    let dx = vcs[vcs.length-1][0] - vcs[0][0];
+	    let dy = vcs[vcs.length-1][1] - vcs[0][1];
+	    gestureType = (4 * (13/8 + Math.atan2(dx,dy)/Math.PI) >> 0) % 8;
+	    console.log('Setting gesture type to', gestureType);
+         }
+         vcz = canvas.vc.z;
+      }
+
       if (ST && mode == 'morph') {
          timer += 1.8 * model.deltaTime;
          if (timer < 1)                           // MORPH AFTER RECOGNIZING
@@ -165,7 +215,6 @@ export const init = async model => {
 	 }
       }
 
-console.log(cs1.strokes.length);
       while (strokes.nChildren() > 0)
          strokes.remove(0);
       for (let n = 0 ; n < cs1.strokes.length ; n++)
