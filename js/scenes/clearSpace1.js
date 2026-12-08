@@ -11,15 +11,17 @@ export const init = async model => {
    window.interactMode = 4;
    let isComputer = navigator.userAgent.toLowerCase().includes('33.0.0');
 
-   // addTextObj IS USEFUL FOR ADDING DEBUGGING MESSAGES INTO THE 3D SCENE.
+   // USEFUL FOR ADDING DEBUGGING MESSAGES INTO THE 3D SCENE.
 
    let addTextObj = text => {
+/*
       let lines = text.split('\n'), maxChars = 0;
       for (let n in lines)
          maxChars = Math.max(maxChars, lines[n].length);
-
+*/
       let form = 'TEXT' + text;
-      clay.textForm(form, lines.length, maxChars);
+      //clay.textForm(form, lines.length, maxChars);
+      clay.textForm(form, text.length, 1);
       clay.textSet(form, text);
 
       return scene.add(form).textShader();
@@ -34,29 +36,43 @@ export const init = async model => {
 
    let isDirty = false;
    let ST = null, mode = null, timer;
-   let square = [ [ [-1,1,0],[-1,-1,0],[1,-1,0],[1,1,0],[-1,1,0] ] ];
-   let cube = [];
-   for (let u = -1 ; u <= 1 ; u += 2)
-   for (let v = -1 ; v <= 1 ; v += 2) {
-      cube.push([ [u,v,-1], [u,v,1] ]);
-      cube.push([ [v,-1,u], [v,1,u] ]);
-      cube.push([ [-1,u,v], [1,u,v] ]);
-   }
-   let drawnCube;
 
-   matchCurves.addGlyphFromCurves('cube', square, (time, T) =>
+   let square = [ [-1,1,0],[-1,-1,0],[1,-1,0],[1,1,0],[-1,1,0] ];
+   let newCube;
+   matchCurves.addGlyphFromCurves('cube', [ square ], (time, T) =>
       matchCurves.animate( () => {
-         if (! drawnCube)
-	    drawnCube = scene.add('cube').opacity(.5);
-	 drawnCube.identity().move(T[0],T[1],T[2])
-	                     .scale(T[3],T[3],Math.min(1,time)*T[3]);
+         if (time == 0)
+	    scene.add('cube');
+         if (time <= 1)
+	    scene.child(scene.nChildren() - 1)
+	         .identity().move(T[0],T[1],T[2])
+	                    .scale(T[3],T[3],Math.min(1,time)*T[3])
+	                    .scale(1 + .012/T[3]);
+      } )
+   );
+
+   let circle = [];
+   for (let n = 0 ; n <= 30 ; n++) {
+      let theta = 2 * Math.PI * n / 30;
+      circle.push([-Math.sin(theta), Math.cos(theta), 0]);
+   }
+   let drawnSphere;
+   matchCurves.addGlyphFromCurves('sphere', [ circle ], (time, T) =>
+      matchCurves.animate( () => {
+         if (time == 0)
+	    scene.add('sphere');
+         if (time <= 1)
+	    scene.child(scene.nChildren() - 1)
+	         .identity().move(T[0],T[1],T[2])
+	                    .scale(T[3],T[3],Math.min(1,time)*T[3])
+		            .scale(1 + .012/T[3]);
       } )
    );
 
    let scene = model.add().move (isComputer ? [0,-1,0] : [0,0,0])
                           .scale(isComputer ? [2,2,-1] : 1);
 
-   let strokes = scene.add().color(0,0,0).dull();
+   let strokes = scene.add().color(1,1,1).dull();
 
    // PLACE SOME EXAMPLE OBJECTS TO FLOAT IN THE SCENE (REMOVE LATER).
 
@@ -152,6 +168,15 @@ export const init = async model => {
    }
 
    let gestureType = -1, vcz = 0, vcs = [];
+/*
+   Mapping of gesture direction to meaning:
+      E -- move
+      W -- delete
+      N -- scale
+      S -- spin
+
+   What about stroke followed by a click
+*/
 
    model.animate(() => {
 
@@ -174,20 +199,23 @@ export const init = async model => {
       }
 
       if (ST && mode == 'morph') {
+         let prevTimer = timer;
          timer += 1.8 * model.deltaTime;
          if (timer < 1)                           // MORPH AFTER RECOGNIZING
             cs1.strokes = matchCurves.mix(ST[0], ST[1], cg.ease(timer));
          else {                                   // ANIMATE AFTER MORPHING
             let glyph = matchCurves.glyph(ST[2]);
-            if (glyph.code)
-               cs1.strokes = glyph.code(timer - 1, ST[3]);
+            if (glyph.code) {
+	       if (prevTimer < 1)
+	          timer = 1;
+               glyph.code(timer - 1, ST[3]);
+            }
          }
 	 isDirty = true;
       }
 
       if (isDirty) {
          server.broadcastGlobal('cs1');
-	 console.log(cs1.keys);
 	 isDirty = false;
       }
 

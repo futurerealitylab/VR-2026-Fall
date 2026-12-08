@@ -1,0 +1,295 @@
+import * as cg from '../render/core/cg.js';
+import { videoBackground2 } from '../render/core/videoBackground2.js';
+import { MatchCurves } from '../render/core/matchCurves3D.js';
+import { virtualCursorOn, virtualCursorIsOn } from '../util/virtualCursor.js';
+
+virtualCursorOn(canvas);
+
+window.cs2 = { strokes: [], objects: [], keyDown: {}, m: cg.mIdentity(), gt: 0 };
+
+export const init = async model => {
+
+   let matchCurves = new MatchCurves();
+
+   window.interactMode = 4;
+   let isComputer = navigator.userAgent.toLowerCase().includes('33.0.0');
+
+   let bgObj;          // bgObj APPEARS BEHIND THE PERSON IN THE VIDEO
+   if (isComputer) {   // BUT IN FRONT OF A WHITE WALL OR WHITEBOARD.
+      bgObj = await videoBackground2(model);
+      header.hidden = true;
+      window.isBackFace = true;
+   }
+
+   let objectColor = [.5,.5,.5];
+   const colors = [[1,1,1],[1,0,0],[1,.3,0],[1,1,0],[0,1,0],[0,1,1],[0,0,1],[1,0,1],[0,0,0]];
+
+   let isDirty = false, ST = null, mode = null, timer, penDown;
+
+   let square = [ [-1,1,0],[-1,-1,0],[1,-1,0],[1,1,0],[-1,1,0] ];
+
+   let circle = [];
+   for (let n = 0 ; n <= 30 ; n++) {
+      let theta = 2 * Math.PI * n / 30;
+      circle.push([-Math.sin(theta), Math.cos(theta), 0]);
+   }
+
+   let sketch = { cube: square, sphere: circle };
+
+   for (let form in sketch)
+      matchCurves.addGlyphFromCurves(form, [ sketch[form] ], (time, T) =>
+         matchCurves.animate( () => {
+            if (time == 0) {
+	       cs2.objects.push({form: form});
+            }
+            if (time <= 1) {
+               let obj = cs2.objects[cs2.objects.length-1];
+               obj.move = [T[0],T[1],T[2]];
+               obj.scale = cg.scale([T[3],T[3],T[3]*time], 1 + .012 / T[3]);
+               obj.color = objectColor;
+	       isDirty = true;
+            }
+         } )
+      );
+
+   let scene = model.add().move (isComputer ? [0,-1,0] : [0,0,0])
+                          .scale(isComputer ? [2,2,-1] : 1);
+
+   let strokes = scene.add().dull();
+   let objects = scene.add();
+   let index = {left: -1, right: -1};
+   let pos = {left: [0,0,0], right: [0,0,0]};
+
+   // PLACE SOME EXAMPLE OBJECTS TO FLOAT IN THE SCENE (REMOVE LATER).
+
+   let box = scene.add().move(-.25,1.5,0).turnY(.5).scale(.1,.1,.05);
+   box.add('cube').move(0,0, .5).scale(1,1,.5).color(0,.5,1);
+   box.add('cube').move(0,0,-.5).scale(1,1,.5).color(1,0,0);
+
+   let textForm = 'text object';
+   clay.textForm(textForm, 10, 5);
+   let textObj = scene.add().move( .25,1.5,0).turnY(-.5);
+   textObj.add(textForm).textShader().scale(.02).move(-5,5,0);
+   clay.textSet(textForm, "This is\nan example\nof a block\nof text\nto read.");
+
+   inputEvents.onMove = hand => {
+      if (isComputer) return;
+
+      if (mode == 'modify' && index[hand] >= 0) {
+	 switch (cs2.gt) {
+	    case 0: // MOVE
+	    {
+	       let motion = cg.subtract(inputEvents.pos(hand), pos[hand]);
+	       let obj = cs2.objects[index[hand]];
+	       obj.move = cg.add(obj.move, motion);
+            }
+	    break;
+	    case 3: // SCALE
+	    {
+	       let dy = inputEvents.pos(hand)[1] - pos[hand][1];
+	       let obj = cs2.objects[index[hand]];
+	       obj.scale = cg.scale(obj.scale, 1 + 2 * dy);
+	    }
+	    break;
+	    case 5: // DELETE
+	    {
+	       cs2.objects.splice(index[hand], 1);
+	       index[hand] = -1;
+	       mode = null;
+	    }
+	    break;
+	    case 7: // SET COLOR
+	    {
+	       let obj = cs2.objects[index[hand]];
+	       let d = cg.subtract(inputEvents.pos(hand), pos[hand]);
+	       let clip = i => Math.max(0, Math.min(1, objectColor[i]));
+	       objectColor = cg.add([clip(0),clip(1),clip(2)], cg.scale(d,4));
+	       obj.color = objectColor.slice();
+	    }
+	    break;
+	 }
+	 isDirty = true;
+	 pos[hand] = inputEvents.pos(hand).slice();
+      }
+
+      if (hand == 'right') {
+         let spaceDown = cs2.keyDown[' '];
+         if (  spaceDown && ! penDown) inputEvents.onPress(hand);
+         if (  spaceDown &&   penDown) inputEvents.onDrag(hand);
+         if (! spaceDown &&   penDown) inputEvents.onRelease(hand);
+         penDown = spaceDown;
+      }
+   }
+
+   inputEvents.onPress = hand => {
+      if (isComputer || mode == 'modify') return;
+
+      mode = 'draw';
+      cs2.strokes.length = 0;
+      cs2.strokes.push([inputEvents.pos(hand)]);
+      isDirty = true;
+   }
+   inputEvents.onDrag = hand => {
+      if (isComputer || mode == 'modify') return;
+
+      cs2.strokes[cs2.strokes.length-1].push(inputEvents.pos(hand));
+      isDirty = true;
+   }
+   inputEvents.onRelease = hand => {
+      if (isComputer || mode == 'modify') return;
+
+      ST = matchCurves.recognize(cs2.strokes);
+      mode = 'morph';
+      timer = 0;
+   }
+   inputEvents.onClick = hand => {
+      if (isComputer) return;
+
+      if (mode == 'modify') {
+         mode = null;
+	 return;
+      }
+
+      index[hand] = -1;
+      let ipos = inputEvents.pos(hand);
+      for (let n = 0 ; n < objects.nChildren() ; n++) {
+         let object = objects.child(n);
+	 let m = cg.mInverse(object.getMatrix());
+	 let p = cg.mTransform(m, ipos);
+	 if (p[0]*p[0] < 1 && p[1]*p[1] < 1 && p[2]*p[2] < 1) {
+	    mode = 'modify';
+	    index[hand] = n;
+	    pos[hand] = ipos.slice();
+            cs2.strokes.length = 0;
+	    return;
+         }
+      }
+      mode = null;
+   }
+
+   let wearableKeyPress = key => { }
+
+   let wearableKeyRelease = key => {
+      let xf = m => transformWorldCoords(m);
+      switch (key) {
+      case 'm': cs2.gt = 0; isDirty = true; break;
+      case 's': cs2.gt = 3; isDirty = true; break;
+      case 'd': cs2.gt = 5; isDirty = true; break;
+      case 'c': cs2.gt = 7; isDirty = true; break;
+      case 'ArrowLeft' : xf(cg.mTranslate(-.05,0,0)); break;
+      case 'ArrowRight': xf(cg.mTranslate( .05,0,0)); break;
+      case 'ArrowDown' : xf(cg.mTranslate(0,-.05,0)); break;
+      case 'ArrowUp'   : xf(cg.mTranslate(0, .05,0)); break;
+      case '['         : xf(cg.mTranslate(0,0,-.05)); break;
+      case ']'         : xf(cg.mTranslate(0,0, .05)); break;
+      case '-'         : xf(cg.mRotateY( .05)); break;
+      case '='         : xf(cg.mRotateY(-.05)); break;
+      }
+   }
+
+   window.keydown = e => { cs2.keyDown[e.key] = true; isDirty = true; }
+   window.keyup   = e => { delete cs2.keyDown[e.key]; isDirty = true; }
+
+   const CLICK=0, MOVE=1, SCALE=3, DELETE=5, SPIN=7;
+
+   let gestureType = -1, vcz = 0, vcs = [];
+
+   let parseGesture = (dx,dy) => {
+      if (dx*dx + dy*dy < 10*10)
+         return 0;
+      return 1 + (4 * (13/8 + Math.atan2(dx,dy)/Math.PI) >> 0) % 8;
+   }
+
+   let indicator;
+   if (! isComputer)
+      indicator = scene.add('cube').move(0,1,0).scale(.03);
+
+   model.animate(() => {
+
+      if (! isComputer)
+         indicator.color(colors[cs2.gt]);
+
+      // USE THE COMPUTER TRACKPAD TO SET ONE OF 9 GESTURE TYPES BY
+      // A CLICK (gt=0) OR A STROKE IN E,NE,N,NW,W,SW,S,SE (gt=1-8)
+      // TO SET THE MEANING OF WHAT THE POINTING FINGER DOES IN XR.
+
+      if (virtualCursorIsOn(canvas)) {
+         if (canvas.vc.z && ! vcz)
+	    canvas.vc.x = canvas.vc.y = 0;
+         if (canvas.vc.z)
+	    vcs.push([canvas.vc.x,canvas.vc.y]);
+         if (! canvas.vc.z && vcz) {
+	    let dx = vcs[vcs.length-1][0] - vcs[0][0];
+	    let dy = vcs[vcs.length-1][1] - vcs[0][1];
+	    cs2.gt = parseGesture(dx, dy);
+	    console.log('gt =', cs2.gt);
+	    isDirty = true;
+         }
+         vcz = canvas.vc.z;
+      }
+
+      if (ST && mode == 'morph') {
+         let prevTimer = timer;
+         timer += 1.8 * model.deltaTime;
+         if (timer < 1)                           // MORPH AFTER RECOGNIZING
+            cs2.strokes = matchCurves.mix(ST[0], ST[1], cg.ease(timer));
+         else {                                   // ANIMATE AFTER MORPHING
+            let glyph = matchCurves.glyph(ST[2]);
+            if (glyph.code) {
+	       if (prevTimer < 1)
+	          timer = 1;
+               glyph.code(timer - 1, ST[3]);
+            }
+	    if (timer >= 2)
+	       mode = null;
+         }
+	 isDirty = true;
+      }
+
+      if (isDirty) {
+         server.broadcastGlobal('cs2');
+	 isDirty = false;
+      }
+
+      cs2 = server.synchronize('cs2');
+
+      while (strokes.nChildren() > 0)
+         strokes.remove(0);
+      for (let n = 0 ; n < cs2.strokes.length ; n++)
+         strokes.add(clay.strokeForm(cs2.strokes[n], .006, 'stroke'+n)).color(objectColor);
+
+      while(objects.nChildren() > 0)
+         objects.remove(0);
+      for (let n = 0 ; n < cs2.objects.length ; n++) {
+         let obj = cs2.objects[n];
+         objects.add(obj.form).move(obj.move).scale(obj.scale).color(obj.color);
+      }
+
+      if (! isComputer) {
+         for (let key in cs2.keyDown)
+            if (! keyDown[key])
+               wearableKeyPress(key);
+         for (let key in keyDown)
+            if (! cs2.keyDown[key])
+               wearableKeyRelease(key);
+         keyDown = {};
+         for (let key in cs2.keyDown)
+            keyDown[key] = true;
+      }
+   });
+
+   let keyDown = {};
+
+   let transformWorldCoords = m => { 
+      worldCoords = cg.mMultiply(worldCoords, m);
+      clay.root().setMatrix(worldCoords); 
+      clay.inverseRootMatrix = cg.mInverse(worldCoords);
+   }
+
+   let setWorldCoords = m => { 
+      window.worldCoords = m;
+      clay.root().setMatrix(worldCoords); 
+      clay.inverseRootMatrix = cg.mInverse(worldCoords);
+   }           
+}
+

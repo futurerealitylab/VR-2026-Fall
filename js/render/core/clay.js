@@ -2746,6 +2746,18 @@ function Node(_form) {
       return child;
    }
 
+   this.addText = text => {
+      let lines = text.split('\n'), maxChars = 0;
+      for (let n in lines)
+         maxChars = Math.max(maxChars, lines[n].length);
+
+      let form = 'TEXT' + text;
+      clay.textForm(form, maxChars, lines.length);
+      clay.textSet(form, text);
+      this.add(form).textShader();
+      return this;
+   }
+
    this.printDataTree = () => {
       console.log(this.dataTree);
    }
