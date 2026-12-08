@@ -55,6 +55,7 @@ export const init = async model => {
    let scene = model.add().move (isComputer ? [0,-1,0] : [0,0,0])
                           .scale(isComputer ? [2,2,-1] : 1);
 
+   let messages = scene.add().move(0,1.5,0).scale(.02);
    let strokes = scene.add().dull();
    let objects = scene.add();
    let index = {left: -1, right: -1};
@@ -77,7 +78,7 @@ export const init = async model => {
 
       if (mode == 'modify' && index[hand] >= 0) {
 	 switch (cs2.gt) {
-	    case 0: // MOVE
+	    default: // MOVE
 	    {
 	       let motion = cg.subtract(inputEvents.pos(hand), pos[hand]);
 	       let obj = cs2.objects[index[hand]];
@@ -200,14 +201,7 @@ export const init = async model => {
       return 1 + (4 * (13/8 + Math.atan2(dx,dy)/Math.PI) >> 0) % 8;
    }
 
-   let indicator;
-   if (! isComputer)
-      indicator = scene.add('cube').move(0,1,0).scale(.03);
-
    model.animate(() => {
-
-      if (! isComputer)
-         indicator.color(colors[cs2.gt]);
 
       // USE THE COMPUTER TRACKPAD TO SET ONE OF 9 GESTURE TYPES BY
       // A CLICK (gt=0) OR A STROKE IN E,NE,N,NW,W,SW,S,SE (gt=1-8)
@@ -252,6 +246,14 @@ export const init = async model => {
       }
 
       cs2 = server.synchronize('cs2');
+      
+      if (! isComputer) {
+         while (messages.nChildren() > 0)
+            messages.remove(0);
+         messages.addText(cs2.gt==3 ? 'scale' :
+	                  cs2.gt==5 ? 'delete' :
+	                  cs2.gt==7 ? 'color' : 'move').color(.5,.75,1);
+      }
 
       while (strokes.nChildren() > 0)
          strokes.remove(0);
