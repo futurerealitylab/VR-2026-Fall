@@ -14,9 +14,9 @@ export const init = async model => {
    window.interactMode = 4;
    let isComputer = navigator.userAgent.toLowerCase().includes('33.0.0');
 
-   let bgObj;          // bgObj APPEARS BEHIND THE PERSON IN THE VIDEO
+   let background;     // bg APPEARS BEHIND THE PERSON IN THE VIDEO
    if (isComputer) {   // BUT IN FRONT OF A WHITE WALL OR WHITEBOARD.
-      bgObj = await videoBackground2(model);
+      background = await videoBackground2(model);
       header.hidden = true;
       window.isBackFace = true;
    }
@@ -24,7 +24,7 @@ export const init = async model => {
    let objectColor = [.5,.5,.5];
    const colors = [[1,1,1],[1,0,0],[1,.3,0],[1,1,0],[0,1,0],[0,1,1],[0,0,1],[1,0,1],[0,0,0]];
 
-   let isDirty = false, ST = null, mode = null, timer, penDown;
+   let isDirty = false, ST = null, mode = null, timer, penDown, isBgText;
 
    let square = [ [-1,1,0],[-1,-1,0],[1,-1,0],[1,1,0],[-1,1,0] ];
 
@@ -62,6 +62,16 @@ export const init = async model => {
    let pos = {left: [0,0,0], right: [0,0,0]};
 
    // PLACE SOME EXAMPLE OBJECTS TO FLOAT IN THE SCENE (REMOVE LATER).
+
+   let bgMessage = `
+ This is an example 
+ of a thing that is
+ being shown behind 
+ the presenter when 
+ they are against a 
+ white wall.
+`;
+   let bgText = background.addText(bgMessage).scale(0);
 
    let box = scene.add().move(-.25,1.5,0).turnY(.5).scale(.1,.1,.05);
    box.add('cube').move(0,0, .5).scale(1,1,.5).color(0,.5,1);
@@ -189,9 +199,13 @@ export const init = async model => {
    }
 
    window.keydown = e => { cs2.keyDown[e.key] = true; isDirty = true; }
-   window.keyup   = e => { delete cs2.keyDown[e.key]; isDirty = true; }
-
-   const CLICK=0, MOVE=1, SCALE=3, DELETE=5, SPIN=7;
+   window.keyup   = e => {
+      switch (e.key) {
+      case 't': isBgText = ! isBgText; return;
+      }
+      delete cs2.keyDown[e.key];
+      isDirty = true;
+   }
 
    let gestureType = -1, vcz = 0, vcs = [];
 
@@ -202,6 +216,12 @@ export const init = async model => {
    }
 
    model.animate(() => {
+
+      if (isBgText)
+         bgText.identity().move(-1.1+   Math.sin(model.time),
+	                         2.2+.5*Math.cos(model.time),-2).scale(.1);
+      else
+         bgText.scale(0);
 
       // USE THE COMPUTER TRACKPAD TO SET ONE OF 9 GESTURE TYPES BY
       // A CLICK (gt=0) OR A STROKE IN E,NE,N,NW,W,SW,S,SE (gt=1-8)
