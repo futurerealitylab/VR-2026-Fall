@@ -80,6 +80,8 @@ export const init = async model => {
          slide = background.addImage('../../media/textures/' + slides[index]).scale(0);
          slide.isPlaced = false;
       }
+      else
+         slide = null;
       slideIndex = index;
    }
    let loadNextSlide = () => loadSlide((slideIndex + 1) % slides.length);
@@ -273,7 +275,7 @@ export const init = async model => {
 
    model.animate(() => {
       if (isComputer) {
-         if (! slide.isPlaced && slide.txtrSize) {
+         if (slide && ! slide.isPlaced && slide.txtrSize) {
             slide.identity()
 	         .move(0, 2, -2)
 	         .scale(1.5 * slide.txtrSize[0] / slide.txtrSize[1], 1.5, 1);
