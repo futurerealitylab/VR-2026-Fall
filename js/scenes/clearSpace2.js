@@ -5,7 +5,7 @@ import { virtualCursorOn, virtualCursorIsOn } from '../util/virtualCursor.js';
 
 virtualCursorOn(canvas);
 
-const MOVE=0, SCALE=3, DELETE=5, COLOR=7;
+const MOVE=0, YAW=1, SCALE=3, DELETE=5, COLOR=7;
 
 window.cs2 = {
    strokes: [],
@@ -47,7 +47,7 @@ export const init = async model => {
       matchCurves.addGlyphFromCurves(form, [ sketch[form] ], (time, T) =>
          matchCurves.animate( () => {
             if (time == 0)
-	       cs2.objects.push({form: form});
+	       cs2.objects.push({form: form, yaw: 0});
             if (time <= 1) {
                let obj = cs2.objects[cs2.objects.length-1];
                obj.move = [T[0],T[1],T[2]];
@@ -102,6 +102,13 @@ export const init = async model => {
 	       let motion = cg.subtract(inputEvents.pos(hand), pos[hand]);
 	       let obj = cs2.objects[index[hand]];
 	       obj.move = cg.add(obj.move, motion);
+            }
+	    break;
+	    case YAW:
+	    {
+	       let dx = inputEvents.pos(hand)[0] - pos[hand][0];
+	       let obj = cs2.objects[index[hand]];
+	       obj.yaw += 4 * dx;
             }
 	    break;
 	    case SCALE:
@@ -200,20 +207,29 @@ export const init = async model => {
    let wearableKeyPress = key => { }
 
    let wearableKeyRelease = key => {
-      let xf = m => transformWorldCoords(m);
-      switch (key) {
-      case 'm': cs2.gesture = MOVE  ; isDirty = true; break;
-      case 's': cs2.gesture = SCALE ; isDirty = true; break;
-      case 'd': cs2.gesture = DELETE; isDirty = true; break;
-      case 'c': cs2.gesture = COLOR ; isDirty = true; break;
-      case 'ArrowLeft' : xf(cg.mTranslate(-.05,0,0)); break;
-      case 'ArrowRight': xf(cg.mTranslate( .05,0,0)); break;
-      case 'ArrowDown' : xf(cg.mTranslate(0,-.05,0)); break;
-      case 'ArrowUp'   : xf(cg.mTranslate(0, .05,0)); break;
-      case '['         : xf(cg.mTranslate(0,0,-.05)); break;
-      case ']'         : xf(cg.mTranslate(0,0, .05)); break;
-      case '-'         : xf(cg.mRotateY( .05)); break;
-      case '='         : xf(cg.mRotateY(-.05)); break;
+      if (keyDown.Alt) {
+         let xf = m => transformWorldCoords(m);
+         switch (key) {
+         case 'ArrowLeft' : xf(cg.mTranslate(-.05,0,0)); break;
+         case 'ArrowRight': xf(cg.mTranslate( .05,0,0)); break;
+         case 'ArrowDown' : xf(cg.mTranslate(0,-.05,0)); break;
+         case 'ArrowUp'   : xf(cg.mTranslate(0, .05,0)); break;
+         case '“'         : xf(cg.mTranslate(0,0,-.05)); break;
+         case '‘'         : xf(cg.mTranslate(0,0, .05)); break;
+         case '–'         : xf(cg.mRotateY( .05)); break;
+         case '≠'         : xf(cg.mRotateY(-.05)); break;
+         }
+      }
+      else {
+         switch (key) {
+         case 'c': cs2.gesture = COLOR ; break;
+         case 'd': cs2.gesture = DELETE; break;
+         case 'm': cs2.gesture = MOVE  ; break;
+         case 's': cs2.gesture = SCALE ; break;
+         case 'y': cs2.gesture = YAW   ; break;
+	 default : return;
+	 }
+         onClick('right');
       }
    }
 
@@ -304,7 +320,10 @@ export const init = async model => {
          objects.remove(0);
       for (let n = 0 ; n < cs2.objects.length ; n++) {
          let obj = cs2.objects[n];
-         objects.add(obj.form).move(obj.move).scale(obj.scale).color(obj.color);
+         objects.add(obj.form).move(obj.move)
+	                      .turnY(obj.yaw)
+	                      .scale(obj.scale)
+			      .color(obj.color);
       }
 
       if (! isComputer) {
