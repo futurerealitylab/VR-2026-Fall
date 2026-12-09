@@ -14,6 +14,8 @@ window.cs2 = {
    gesture: MOVE
 };
 
+let slides = ',vase.png,water_vase.jpg'.split(',');
+
 export const init = async model => {
 
    let matchCurves = new MatchCurves();
@@ -69,7 +71,20 @@ export const init = async model => {
 
    // PLACE SOME EXAMPLE OBJECTS TO FLOAT IN THE SCENE (REMOVE LATER).
 
-   let bgText;
+   let bgText, slide, slideIndex = 0;
+
+   let loadSlide = index => {
+      if (slide)
+         background.remove(slide);
+      if (slides[index].length > 0) {
+         slide = background.addImage('../../media/textures/' + slides[index]).scale(0);
+         slide.isPlaced = false;
+      }
+      slideIndex = index;
+   }
+   let loadNextSlide = () => loadSlide((slideIndex + 1) % slides.length);
+   let loadPrevSlide = () => loadSlide((slideIndex + slides.length - 1) % slides.length);
+
    if (isComputer) {
       let bgMessage = `
  This is an example 
@@ -80,7 +95,9 @@ export const init = async model => {
  white wall.
 `;
       bgText = background.addText(bgMessage).scale(0);
-}
+      loadSlide(0);
+   }
+
 
    let box = scene.add().move(-.25,1.5,0).turnY(.5).scale(.1,.1,.05);
    box.add('cube').move(0,0, .5).scale(1,1,.5).color(0,.5,1);
@@ -235,8 +252,12 @@ export const init = async model => {
 
    window.keydown = e => { cs2.keyDown[e.key] = true; isDirty = true; }
    window.keyup   = e => {
-      switch (e.key) {
-      case 't': isBgText = ! isBgText; return;
+      if (! cs2.keyDown.ALT) {
+         switch (e.key) {
+         case 't': isBgText = ! isBgText; break;
+         case 'ArrowRight': loadNextSlide(); break;
+         case 'ArrowLeft' : loadPrevSlide(); break;
+         }
       }
       delete cs2.keyDown[e.key];
       isDirty = true;
@@ -251,8 +272,14 @@ export const init = async model => {
    }
 
    model.animate(() => {
-
       if (isComputer) {
+         if (! slide.isPlaced && slide.txtrSize) {
+            slide.identity()
+	         .move(0, 2, -2)
+	         .scale(1.5 * slide.txtrSize[0] / slide.txtrSize[1], 1.5, 1);
+            slide.isPlaced = true;
+         }
+
          if (isBgText)
             bgText.identity().move(-1.1+   Math.sin(model.time),
 	                            2.2+.5*Math.cos(model.time),-2).scale(.1);

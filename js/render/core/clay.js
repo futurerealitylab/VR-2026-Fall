@@ -2754,8 +2754,11 @@ function Node(_form) {
       let form = 'TEXT' + text;
       clay.textForm(form, maxChars, lines.length);
       clay.textSet(form, text);
-      this.add(form).textShader();
-      return this;
+      return this.add(form).textShader();
+   }
+
+   this.addImage = (image, txtr=1) => {
+      return this.add('square').txtrSrc(txtr, image, true).txtr(txtr);
    }
 
    this.printDataTree = () => {
@@ -3325,7 +3328,8 @@ function Node(_form) {
 	        gl.generateMipmap(gl.TEXTURE_2D);
              gl.texParameteri (gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
              gl.texParameteri (gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, isMipmap ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR);
-           }
+	     this.txtrSize = [image.width, image.height];
+         }
          image.src = src;
          delete _canvas_txtr[txtr];
       }
