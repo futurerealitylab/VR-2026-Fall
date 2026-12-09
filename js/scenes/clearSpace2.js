@@ -5,7 +5,14 @@ import { virtualCursorOn, virtualCursorIsOn } from '../util/virtualCursor.js';
 
 virtualCursorOn(canvas);
 
-window.cs2 = { strokes: [], objects: [], keyDown: {}, m: cg.mIdentity(), gt: 0 };
+const MOVE=0, SCALE=3, DELETE=5, COLOR=7;
+
+window.cs2 = {
+   strokes: [],
+   objects: [],
+   keyDown: {},
+   gesture: MOVE
+};
 
 export const init = async model => {
 
@@ -14,8 +21,8 @@ export const init = async model => {
    window.interactMode = 4;
    let isComputer = navigator.userAgent.toLowerCase().includes('33.0.0');
 
-   let background;     // bg APPEARS BEHIND THE PERSON IN THE VIDEO
-   if (isComputer) {   // BUT IN FRONT OF A WHITE WALL OR WHITEBOARD.
+   let background;     // background OBJECTS APPEAR BEHIND THE PRESENTER
+   if (isComputer) {   // VIDEO WHEN IN FRONT OF A WHITE WALL OR WHITEBOARD.
       background = await videoBackground2(model);
       header.hidden = true;
       window.isBackFace = true;
@@ -26,12 +33,12 @@ export const init = async model => {
 
    let isDirty = false, ST = null, mode = null, timer, penDown, isBgText;
 
-   let square = [ [-1,1,0],[-1,-1,0],[1,-1,0],[1,1,0],[-1,1,0] ];
+   let square = [ [-1,-1,0],[-1,1,0],[1,1,0],[1,-1,0],[-1,-1,0] ];
 
    let circle = [];
    for (let n = 0 ; n <= 30 ; n++) {
       let theta = 2 * Math.PI * n / 30;
-      circle.push([-Math.sin(theta), Math.cos(theta), 0]);
+      circle.push([Math.sin(theta), Math.cos(theta), 0]);
    }
 
    let sketch = { cube: square, sphere: circle };
@@ -39,9 +46,8 @@ export const init = async model => {
    for (let form in sketch)
       matchCurves.addGlyphFromCurves(form, [ sketch[form] ], (time, T) =>
          matchCurves.animate( () => {
-            if (time == 0) {
+            if (time == 0)
 	       cs2.objects.push({form: form});
-            }
             if (time <= 1) {
                let obj = cs2.objects[cs2.objects.length-1];
                obj.move = [T[0],T[1],T[2]];
@@ -63,7 +69,9 @@ export const init = async model => {
 
    // PLACE SOME EXAMPLE OBJECTS TO FLOAT IN THE SCENE (REMOVE LATER).
 
-   let bgMessage = `
+   let bgText;
+   if (isComputer) {
+      let bgMessage = `
  This is an example 
  of a thing that is
  being shown behind 
@@ -71,7 +79,8 @@ export const init = async model => {
  they are against a 
  white wall.
 `;
-   let bgText = background.addText(bgMessage).scale(0);
+      bgText = background.addText(bgMessage).scale(0);
+}
 
    let box = scene.add().move(-.25,1.5,0).turnY(.5).scale(.1,.1,.05);
    box.add('cube').move(0,0, .5).scale(1,1,.5).color(0,.5,1);
@@ -87,7 +96,7 @@ export const init = async model => {
       if (isComputer) return;
 
       if (mode == 'modify' && index[hand] >= 0) {
-	 switch (cs2.gt) {
+	 switch (cs2.gesture) {
 	    default: // MOVE
 	    {
 	       let motion = cg.subtract(inputEvents.pos(hand), pos[hand]);
@@ -95,21 +104,21 @@ export const init = async model => {
 	       obj.move = cg.add(obj.move, motion);
             }
 	    break;
-	    case 3: // SCALE
+	    case SCALE:
 	    {
 	       let dy = inputEvents.pos(hand)[1] - pos[hand][1];
 	       let obj = cs2.objects[index[hand]];
 	       obj.scale = cg.scale(obj.scale, 1 + 2 * dy);
 	    }
 	    break;
-	    case 5: // DELETE
+	    case DELETE:
 	    {
 	       cs2.objects.splice(index[hand], 1);
 	       index[hand] = -1;
 	       mode = null;
 	    }
 	    break;
-	    case 7: // SET COLOR
+	    case COLOR:
 	    {
 	       let obj = cs2.objects[index[hand]];
 	       let d = cg.subtract(inputEvents.pos(hand), pos[hand]);
@@ -147,13 +156,23 @@ export const init = async model => {
       isDirty = true;
    }
    inputEvents.onRelease = hand => {
-      if (isComputer || mode == 'modify') return;
+      if (isComputer) return;
+
+      if (mode == 'modify') {
+         mode = null;
+	 return;
+      }
+
+      if (cs2.strokes[0].length < 10) {
+         onClick(hand);
+	 return;
+      }
 
       ST = matchCurves.recognize(cs2.strokes);
       mode = 'morph';
       timer = 0;
    }
-   inputEvents.onClick = hand => {
+   let onClick = hand => {
       if (isComputer) return;
 
       if (mode == 'modify') {
@@ -183,10 +202,10 @@ export const init = async model => {
    let wearableKeyRelease = key => {
       let xf = m => transformWorldCoords(m);
       switch (key) {
-      case 'm': cs2.gt = 0; isDirty = true; break;
-      case 's': cs2.gt = 3; isDirty = true; break;
-      case 'd': cs2.gt = 5; isDirty = true; break;
-      case 'c': cs2.gt = 7; isDirty = true; break;
+      case 'm': cs2.gesture = MOVE  ; isDirty = true; break;
+      case 's': cs2.gesture = SCALE ; isDirty = true; break;
+      case 'd': cs2.gesture = DELETE; isDirty = true; break;
+      case 'c': cs2.gesture = COLOR ; isDirty = true; break;
       case 'ArrowLeft' : xf(cg.mTranslate(-.05,0,0)); break;
       case 'ArrowRight': xf(cg.mTranslate( .05,0,0)); break;
       case 'ArrowDown' : xf(cg.mTranslate(0,-.05,0)); break;
@@ -207,7 +226,7 @@ export const init = async model => {
       isDirty = true;
    }
 
-   let gestureType = -1, vcz = 0, vcs = [];
+   let vcz = 0, vcs = [];
 
    let parseGesture = (dx,dy) => {
       if (dx*dx + dy*dy < 10*10)
@@ -217,11 +236,13 @@ export const init = async model => {
 
    model.animate(() => {
 
-      if (isBgText)
-         bgText.identity().move(-1.1+   Math.sin(model.time),
-	                         2.2+.5*Math.cos(model.time),-2).scale(.1);
-      else
-         bgText.scale(0);
+      if (isComputer) {
+         if (isBgText)
+            bgText.identity().move(-1.1+   Math.sin(model.time),
+	                            2.2+.5*Math.cos(model.time),-2).scale(.1);
+         else
+            bgText.scale(0);
+      }
 
       // USE THE COMPUTER TRACKPAD TO SET ONE OF 9 GESTURE TYPES BY
       // A CLICK (gt=0) OR A STROKE IN E,NE,N,NW,W,SW,S,SE (gt=1-8)
@@ -235,8 +256,7 @@ export const init = async model => {
          if (! canvas.vc.z && vcz) {
 	    let dx = vcs[vcs.length-1][0] - vcs[0][0];
 	    let dy = vcs[vcs.length-1][1] - vcs[0][1];
-	    cs2.gt = parseGesture(dx, dy);
-	    console.log('gt =', cs2.gt);
+	    cs2.gesture = parseGesture(dx, dy);
 	    isDirty = true;
          }
          vcz = canvas.vc.z;
@@ -270,9 +290,9 @@ export const init = async model => {
       if (! isComputer) {
          while (messages.nChildren() > 0)
             messages.remove(0);
-         messages.addText(cs2.gt==3 ? 'scale' :
-	                  cs2.gt==5 ? 'delete' :
-	                  cs2.gt==7 ? 'color' : 'move').color(.5,.75,1);
+         messages.addText(cs2.gesture==3 ? 'scale' :
+	                  cs2.gesture==5 ? 'delete' :
+	                  cs2.gesture==7 ? 'color' : 'move').color(.5,.75,1);
       }
 
       while (strokes.nChildren() > 0)

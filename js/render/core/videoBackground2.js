@@ -19,7 +19,7 @@ export let videoBackground2 = async (model, dNear=2, dFar=10) => {
          if (uWebcam == 1)
             color = rgba.rgb;
          if (uCutout == 1) {
-	    if ( color.r > .8 && color.g > .8 && color.b > .8 &&
+	    if ( color.r > .7 && color.g > .7 && color.b > .7 &&
 	         color.r/color.g > .75 && color.g/color.r > .75 &&
 	         color.r/color.b > .75 && color.b/color.r > .75 &&
 	         color.g/color.b > .75 && color.b/color.g > .75 ) {
