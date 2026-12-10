@@ -3,9 +3,11 @@ import { videoBackground2 } from '../render/core/videoBackground2.js';
 import { MatchCurves } from '../render/core/matchCurves3D.js';
 import { virtualCursorOn, virtualCursorIsOn } from '../util/virtualCursor.js';
 
+let sequence = 'slidesKen';
+
 virtualCursorOn(canvas);
 
-const MOVE=0, YAW=1, SCALE=3, DELETE=5, COLOR=7;
+const MOVE=1, SCALE=3, YAW=5, DELETE=6, COLOR=7;
 
 window.cs2 = {
    strokes: [],
@@ -14,9 +16,19 @@ window.cs2 = {
    gesture: MOVE
 };
 
-let slides = ',vase.png,water_vase.jpg'.split(',');
-
 export const init = async model => {
+
+   let slidesList, slides = [''];
+   async function loadTextFile(fileName) {
+     try {
+       const response = await fetch('./media/text/' + fileName + '.txt');
+       if (!response.ok) throw new Error(`HTTP error! Status: ${response.status}`);
+       slidesList = await response.text();
+     } catch (error) {
+       console.error('Failed to load file:', error);
+     }
+   }
+   loadTextFile(sequence);
 
    let matchCurves = new MatchCurves();
 
@@ -275,10 +287,18 @@ export const init = async model => {
 
    model.animate(() => {
       if (isComputer) {
+
+         if (slidesList && slides.length == 1) {
+	    let slideNames = slidesList.split('\n');
+	    for (let i = 0 ; i < slideNames.length ; i++)
+	       if (slideNames[i])
+	          slides.push(slideNames[i]);
+	 }
+
          if (slide && ! slide.isPlaced && slide.txtrSize) {
             slide.identity()
 	         .move(0, 2, -2)
-	         .scale(1.5 * slide.txtrSize[0] / slide.txtrSize[1], 1.5, 1);
+	         .scale(2 * slide.txtrSize[0] / slide.txtrSize[1], 2, 1);
             slide.isPlaced = true;
          }
 

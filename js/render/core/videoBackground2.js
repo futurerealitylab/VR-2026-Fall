@@ -1,4 +1,4 @@
-export let videoBackground2 = async (model, dNear=2, dFar=10) => {
+export let videoBackground2 = async (model, dNear=2, dFar=10, isGreenScreen) => {
       let w = 1280, h = 720, webcam = [], d = [dFar,dNear];
       webcam[0] = model.add('square2');
       let bgObj = model.add();
@@ -14,16 +14,27 @@ export let videoBackground2 = async (model, dNear=2, dFar=10) => {
       video._animate = true;
       await video.play();
       let customShader = `
-         uniform int uWebcam, uCutout;
+         uniform int uWebcam, uCutout, uGreenScreen;
 	 -------------------------------------------------
          if (uWebcam == 1)
             color = rgba.rgb;
+	 //if (vUV.x < .5)
+	    //color = vec3(.98,.91,.88);
          if (uCutout == 1) {
-	    if ( color.r > .7 && color.g > .7 && color.b > .7 &&
-	         color.r/color.g > .75 && color.g/color.r > .75 &&
-	         color.r/color.b > .75 && color.b/color.r > .75 &&
-	         color.g/color.b > .75 && color.b/color.g > .75 ) {
-	       opacity = 0.01;
+	    if (uGreenScreen == 1) {
+	       if (color.g > color.r + color.b)
+	          opacity = 0.01;
+            }
+	    else {
+	       float gr = .9286, br = .8980;
+	       float t = .17 - .1 * vUV.y;
+	       if ( color.r > .5 && color.g > .5 && color.b > .5
+	            && color.g/color.r > gr-t
+	            && color.g/color.r < gr+t
+	            && color.b/color.r > br-t
+	            && color.b/color.r < br+t) {
+	          opacity = 0.01;
+               }
             }
          }
       `;
@@ -33,5 +44,7 @@ export let videoBackground2 = async (model, dNear=2, dFar=10) => {
 	          .txtr(14).flag('uWebcam')
 		  .customShader(customShader);
       webcam[1].flag('uCutout');
+      if (isGreenScreen)
+         webcam[1].flag('uGreenScreen');
       return bgObj;
 }
