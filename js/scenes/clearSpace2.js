@@ -123,7 +123,7 @@ export const init = async model => {
             }
 	    else if (! obj.isFinishedMorphing) {
 	       obj.isFinishedMorphing = true;
-               obj.scale = T[3] * (1 + .012 / T[3]);
+               obj.scale = cg.scale([1,1,1], T[3] * (1 + .012 / T[3]));
 	       isDirty = true;
 	    }
          } )
@@ -438,9 +438,12 @@ export const init = async model => {
       if (! isComputer) {
          while (messages.nChildren() > 0)
             messages.remove(0);
-         messages.addText(cs2.gesture==3 ? 'scale' :
-	                  cs2.gesture==5 ? 'delete' :
-	                  cs2.gesture==7 ? 'color' : 'move').color(.5,.75,1);
+         messages.addText(cs2.gesture==MOVE   ? 'move'
+	                : cs2.gesture==SCALE  ? 'scale'
+	                : cs2.gesture==YAW    ? 'yaw'
+	                : cs2.gesture==DELETE ? 'delete'
+	                : cs2.gesture==COLOR  ? 'color'
+			: '').color(.5,.75,1);
       }
 
       // EVERY ANIMATION FRAME, REBUILD THE USER'S DRAWING FROM THE SCENE STATE
