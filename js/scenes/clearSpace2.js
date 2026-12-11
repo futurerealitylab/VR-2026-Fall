@@ -3,6 +3,30 @@ import { videoBackground2 } from '../render/core/videoBackground2.js';
 import { MatchCurves } from '../render/core/matchCurves3D.js';
 import { virtualCursorOn, virtualCursorIsOn } from '../util/virtualCursor.js';
 
+/*
+   We should each select a computer graphics topic
+   to build 3D interactive ClearSpace content for:
+
+	GPU vertex and fragment shaders
+	Ray tracing, Phong reflectance
+	Shadows, reflection, refraction, fog
+	Noise and procedural texturing
+	Matrices and linear transformations
+	Polygons: cube/sphere/cylinder/torus
+	Hierarchical models, joint rotation
+	Texture mapping and sampling
+	Paths, spline curves and surfaces
+	Implicit surfaces, skinning+blending
+	Character animation
+	Keyframe animation and storytelling
+*/
+
+/*
+   We should try a mouse ring like this one for non-dominant hand gesture switching:
+
+   https://www.amazon.com/ALEENFOON-Conference-Presentation-Applications-Information/dp/B0GSF7KW8C
+*/
+
 let sequence = 'slidesKen';
 
 virtualCursorOn(canvas);
@@ -18,6 +42,10 @@ window.cs2 = {
 
 export const init = async model => {
 
+   let showStrokes = true;
+
+   // LOAD THE PRESENTER'S SLIDE DECK DESCRIPTION FILE.
+
    let slidesList, slides = [''];
    async function loadTextFile(fileName) {
      try {
@@ -30,10 +58,12 @@ export const init = async model => {
    }
    loadTextFile(sequence);
 
-   let matchCurves = new MatchCurves();
+   // CHECK WHETHER THIS IS THE COMPUTER CLIENT OR THE WEARABLE CLIENT
 
    window.interactMode = 4;
    let isComputer = navigator.userAgent.toLowerCase().includes('33.0.0');
+
+   // SET UP THE VIDEO OF THE PRESENTER THAT WILL BE SEEN ON THE COMPUTER
 
    let background;     // background OBJECTS APPEAR BEHIND THE PRESENTER
    if (isComputer) {   // VIDEO WHEN IN FRONT OF A WHITE WALL OR WHITEBOARD.
@@ -42,46 +72,72 @@ export const init = async model => {
       window.isBackFace = true;
    }
 
-   let objectColor = [.5,.5,.5];
-   const colors = [[1,1,1],[1,0,0],[1,.3,0],[1,1,0],[0,1,0],[0,1,1],[0,0,1],[1,0,1],[0,0,0]];
-
    let isDirty = false, ST = null, mode = null, timer, penDown, isBgText;
 
-   let square = [ [-1,-1,0],[-1,1,0],[1,1,0],[1,-1,0],[-1,-1,0] ];
+   // CONVERT HAND-DRAWN SKETCHES TO 3D OBJECTS IN THE SCENE
 
-   let circle = [];
+   let matchCurves = new MatchCurves();
+
+   let squareNNCW = [ [-1,-1,0],[-1, 1,0],[ 1, 1,0],[ 1,-1,0],[-1,-1,0] ];
+   let squareNPCW = [ [-1, 1,0],[ 1, 1,0],[ 1,-1,0],[-1,-1,0],[-1, 1,0] ];
+   let line0N0P = [ [ 0,-1,0],[ 0, 1,0] ];
+   let line0P0N = [ [ 0, 1,0],[ 0,-1,0] ];
+   let lineN0P0 = [ [-1, 0,0],[ 1, 0,0] ];
+   let lineP0N0 = [ [ 1, 0,0],[-1, 0,0] ];
+
+   let circle0NCW = [], circle0NCCW = [], circle0PCW = [], circle0PCCW = [];
+   let circleN0CW = [], circleN0CCW = [], circleP0CW = [], circleP0CCW = [];
    for (let n = 0 ; n <= 30 ; n++) {
-      let theta = 2 * Math.PI * n / 30;
-      circle.push([Math.sin(theta), Math.cos(theta), 0]);
+      let theta = 2 * Math.PI * n / 30, c = Math.cos(theta), s = Math.sin(theta);
+
+      circle0NCW .push([-s,-c, 0]);
+      circle0NCCW.push([ s,-c, 0]);
+      circle0PCW .push([ s, c, 0]);
+      circle0PCCW.push([-s, c, 0]);
+
+      circleN0CW .push([-c, s, 0]);
+      circleN0CCW.push([-c,-s, 0]);
+      circleP0CW .push([ c,-s, 0]);
+      circleP0CCW.push([ c, s, 0]);
    }
 
-   let sketch = { cube: square, sphere: circle };
+   let sketch = {
+      codeWindow: squareNPCW,
+      cube      : squareNNCW,
+      sphere    : circle0PCW,
+   };
+
+   let objectColor = [.5,.5,.5];
 
    for (let form in sketch)
       matchCurves.addGlyphFromCurves(form, [ sketch[form] ], (time, T) =>
          matchCurves.animate( () => {
             if (time == 0)
 	       cs2.objects.push({form: form, yaw: 0});
-            if (time <= 1) {
-               let obj = cs2.objects[cs2.objects.length-1];
+            let obj = cs2.objects[cs2.objects.length-1];
+            if (time < 1) {
                obj.move = [T[0],T[1],T[2]];
                obj.scale = cg.scale([T[3],T[3],T[3]*time], 1 + .012 / T[3]);
                obj.color = objectColor;
 	       isDirty = true;
             }
+	    else if (! obj.isFinishedMorphing) {
+	       obj.isFinishedMorphing = true;
+               obj.scale = T[3] * (1 + .012 / T[3]);
+	       isDirty = true;
+	    }
          } )
       );
 
+   // CREATE THE SCENE'S ROOT OBJECT AND TOP LEVEL SUB-OBJECTS
+
    let scene = model.add().move (isComputer ? [0,-1,0] : [0,0,0])
                           .scale(isComputer ? [2,2,-1] : 1);
-
    let messages = scene.add().move(0,1.5,0).scale(.02);
    let strokes = scene.add().dull();
    let objects = scene.add();
-   let index = {left: -1, right: -1};
-   let pos = {left: [0,0,0], right: [0,0,0]};
 
-   // PLACE SOME EXAMPLE OBJECTS TO FLOAT IN THE SCENE (REMOVE LATER).
+   // HANDLE ADVANCING THROUGH THE SLIDE DECK ON THE COMPUTER
 
    let bgText, slide, slideIndex = 0;
 
@@ -99,6 +155,8 @@ export const init = async model => {
    let loadNextSlide = () => loadSlide((slideIndex + 1) % slides.length);
    let loadPrevSlide = () => loadSlide((slideIndex + slides.length - 1) % slides.length);
 
+   // PLACE SOME EXAMPLE OBJECTS TO FLOAT IN THE SCENE (WE WILL EVENTUALLY REMOVE THIS).
+
    if (isComputer) {
       let bgMessage = `
  This is an example 
@@ -112,7 +170,6 @@ export const init = async model => {
       loadSlide(0);
    }
 
-
    let box = scene.add().move(-.25,1.5,0).turnY(.5).scale(.1,.1,.05);
    box.add('cube').move(0,0, .5).scale(1,1,.5).color(0,.5,1);
    box.add('cube').move(0,0,-.5).scale(1,1,.5).color(1,0,0);
@@ -122,6 +179,11 @@ export const init = async model => {
    let textObj = scene.add().move( .25,1.5,0).turnY(-.5);
    textObj.add(textForm).textShader().scale(.02).move(-5,5,0);
    clay.textSet(textForm, "This is\nan example\nof a block\nof text\nto read.");
+
+   // ON THE WEARABLE, RESPOND TO A FINGER OR A CONTROLLER MOVING IN 3D
+
+   let index = {left: -1, right: -1};
+   let pos = {left: [0,0,0], right: [0,0,0]};
 
    inputEvents.onMove = hand => {
       if (isComputer) return;
@@ -235,6 +297,8 @@ export const init = async model => {
       mode = null;
    }
 
+   // ON THE WEARABLE, RESPOND TO KEYBOARD EVENTS RELAYED FROM THE COMPUTER
+
    let wearableKeyPress = key => { }
 
    let wearableKeyRelease = key => {
@@ -264,6 +328,8 @@ export const init = async model => {
       }
    }
 
+   // RESPOND TO KEY EVENTS ON THE COMPUTER KEYBOARD
+
    window.keydown = e => { cs2.keyDown[e.key] = true; isDirty = true; }
    window.keyup   = e => {
       if (! cs2.keyDown.ALT) {
@@ -277,6 +343,8 @@ export const init = async model => {
       isDirty = true;
    }
 
+   // PARSE A SIMPLE GESTURE: CLICK => 0, AND STROKE IN A COMPASS DIRECTION => 1...8
+
    let vcz = 0, vcs = [];
 
    let parseGesture = (dx,dy) => {
@@ -286,7 +354,11 @@ export const init = async model => {
    }
 
    model.animate(() => {
+
+
       if (isComputer) {
+
+         // ON THE COMPUTER SHOW THE CURRENT LECTURE SLIDE IN THE BACKGROUND
 
          if (slidesList && slides.length == 1) {
 	    let slideNames = slidesList.split('\n');
@@ -302,6 +374,9 @@ export const init = async model => {
             slide.isPlaced = true;
          }
 
+	 // ON THE COMPUTER SHOW AN EXAMPLE OF BACKGROUND TEXT
+	 // THIS IS JUST TO SHOW CAPABILITY; WE WILL REMOVE THIS SOON
+
          if (isBgText)
             bgText.identity().move(-1.1+   Math.sin(model.time),
 	                            2.2+.5*Math.cos(model.time),-2).scale(.1);
@@ -311,7 +386,7 @@ export const init = async model => {
 
       // USE THE COMPUTER TRACKPAD TO SET ONE OF 9 GESTURE TYPES BY
       // A CLICK (gt=0) OR A STROKE IN E,NE,N,NW,W,SW,S,SE (gt=1-8)
-      // TO SET THE MEANING OF WHAT THE POINTING FINGER DOES IN XR.
+      // TO SET THE MEANING OF WHAT THE POINTING FINGER DOES IN XR
 
       if (virtualCursorIsOn(canvas)) {
          if (canvas.vc.z && ! vcz)
@@ -326,6 +401,8 @@ export const init = async model => {
          }
          vcz = canvas.vc.z;
       }
+
+      // WHEN A DRAWING IS FINISHED, IT MORPHS INTO ITS TARGET SHAPE
 
       if (ST && mode == 'morph') {
          let prevTimer = timer;
@@ -345,12 +422,18 @@ export const init = async model => {
 	 isDirty = true;
       }
 
+      // LOCAL STATE CHANGES TO COMPUTER OR WEARABLE FORCE ACTIVE SYNCHRONIZATION
+
       if (isDirty) {
          server.broadcastGlobal('cs2');
 	 isDirty = false;
       }
 
+      // ENSURE THAT SCENE STATE BETWEEN COMPUTER AND WEARABLE IS ALWAYS SYNCHRONIZED
+
       cs2 = server.synchronize('cs2');
+
+      // ON THE WEARABLE, DISPLAY ANY HELPFUL MESSAGES FOR THE PRESENTER
       
       if (! isComputer) {
          while (messages.nChildren() > 0)
@@ -360,20 +443,37 @@ export const init = async model => {
 	                  cs2.gesture==7 ? 'color' : 'move').color(.5,.75,1);
       }
 
+      // EVERY ANIMATION FRAME, REBUILD THE USER'S DRAWING FROM THE SCENE STATE
+
+      if (cs2.strokes.length > 0 && cs2.strokes[0].length == 1)
+         showStrokes = true;
+
       while (strokes.nChildren() > 0)
          strokes.remove(0);
-      for (let n = 0 ; n < cs2.strokes.length ; n++)
-         strokes.add(clay.strokeForm(cs2.strokes[n], .006, 'stroke'+n)).color(objectColor);
+      if (showStrokes)
+         for (let n = 0 ; n < cs2.strokes.length ; n++)
+            strokes.add(clay.strokeForm(cs2.strokes[n], .006, 'stroke'+n)).color(objectColor);
+
+      // EVERY ANIMATION FRAME, REBUILD ALL 3D OBJECTS FROM THE SCENE STATE
 
       while(objects.nChildren() > 0)
          objects.remove(0);
       for (let n = 0 ; n < cs2.objects.length ; n++) {
          let obj = cs2.objects[n];
-         objects.add(obj.form).move(obj.move)
-	                      .turnY(obj.yaw)
-	                      .scale(obj.scale)
-			      .color(obj.color);
+	 let object;
+	 if (obj.form == 'codeWindow') {
+	    object = objects.add()
+	    object.addText('This is a code window.  \n\n\n\n\n\n\n\n\n\n\n')
+	          .scale(10/12)
+	          .move(-1,1,0)
+		  .scale(1/12);
+         }
+	 else
+            object = objects.add(obj.form);
+         object.move(obj.move).turnY(obj.yaw).scale(obj.scale).color(obj.color);
       }
+
+      // RELAY KEYBOARD EVENTS FROM THE COMPUTER TO THE WEARABLE
 
       if (! isComputer) {
          for (let key in cs2.keyDown)
@@ -390,16 +490,12 @@ export const init = async model => {
 
    let keyDown = {};
 
+   // TRANSFORM THE VIRTUAL WORLD COORDINATES
+
    let transformWorldCoords = m => { 
       worldCoords = cg.mMultiply(worldCoords, m);
       clay.root().setMatrix(worldCoords); 
       clay.inverseRootMatrix = cg.mInverse(worldCoords);
    }
-
-   let setWorldCoords = m => { 
-      window.worldCoords = m;
-      clay.root().setMatrix(worldCoords); 
-      clay.inverseRootMatrix = cg.mInverse(worldCoords);
-   }           
 }
 
