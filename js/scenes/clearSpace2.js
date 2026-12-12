@@ -332,7 +332,7 @@ export const init = async model => {
 
    window.keydown = e => { cs2.keyDown[e.key] = true; isDirty = true; }
    window.keyup   = e => {
-      if (! cs2.keyDown.ALT) {
+      if (! cs2.keyDown.Alt) {
          switch (e.key) {
          case 't': isBgText = ! isBgText; break;
          case 'ArrowRight': loadNextSlide(); break;
