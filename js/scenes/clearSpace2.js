@@ -31,6 +31,7 @@ window.cs2 = {
    strokes: [],
    objects: [],
    keyDown: {},
+   isTyping: false,
    input  : { state: 'up' },
 };
 
@@ -317,7 +318,6 @@ export const init = async model => {
          case 'm': cs2.input.gesture = MOVE  ; break;
          case 's': cs2.input.gesture = SCALE ; break;
          case 'y': cs2.input.gesture = YAW   ; break;
-	 default : return;
 	 }
          onClick('right');
       }
@@ -358,9 +358,18 @@ export const init = async model => {
 
    // RESPOND TO KEY EVENTS ON THE COMPUTER KEYBOARD
 
-   window.keydown = e => { cs2.keyDown[e.key] = true; isDirty = true; }
+   window.keydown = e => {
+      cs2.keyDown[e.key] = true;
+      isDirty = true;
+   }
    window.keyup   = e => {
-      if (! cs2.keyDown.Alt) {
+      if (cs2.keyDown.Alt) {
+         switch (e.key) {
+         case '†': cs2.isTyping = 1 - cs2.isTyping;
+	           break;
+	 }
+      }
+      else if (! cs2.isTyping) {
          switch (e.key) {
          case 't': isBgText = ! isBgText; break;
          case 'ArrowRight': loadNextSlide(); break;
