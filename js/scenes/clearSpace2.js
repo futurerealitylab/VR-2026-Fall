@@ -21,12 +21,6 @@ import { virtualCursorOn, virtualCursorIsOn } from '../util/virtualCursor.js';
 	Keyframe animation and storytelling
 */
 
-/*
-   We should try a mouse ring like this one for non-dominant hand gesture switching:
-
-   https://www.amazon.com/ALEENFOON-Conference-Presentation-Applications-Information/dp/B0GSF7KW8C
-*/
-
 let sequence = 'slidesKen';
 
 virtualCursorOn(canvas);
@@ -37,7 +31,7 @@ window.cs2 = {
    strokes: [],
    objects: [],
    keyDown: {},
-   gesture: MOVE
+   input  : { state: 'up' },
 };
 
 export const init = async model => {
@@ -104,6 +98,7 @@ export const init = async model => {
    let sketch = {
       codeWindow: squareNPCW,
       cube      : squareNNCW,
+      slider    : line0N0P,
       sphere    : circle0PCW,
    };
 
@@ -189,7 +184,7 @@ export const init = async model => {
       if (isComputer) return;
 
       if (mode == 'modify' && index[hand] >= 0) {
-	 switch (cs2.gesture) {
+	 switch (cs2.input.gesture) {
 	    default: // MOVE
 	    {
 	       let motion = cg.subtract(inputEvents.pos(hand), pos[hand]);
@@ -317,16 +312,49 @@ export const init = async model => {
       }
       else {
          switch (key) {
-         case 'c': cs2.gesture = COLOR ; break;
-         case 'd': cs2.gesture = DELETE; break;
-         case 'm': cs2.gesture = MOVE  ; break;
-         case 's': cs2.gesture = SCALE ; break;
-         case 'y': cs2.gesture = YAW   ; break;
+         case 'c': cs2.input.gesture = COLOR ; break;
+         case 'd': cs2.input.gesture = DELETE; break;
+         case 'm': cs2.input.gesture = MOVE  ; break;
+         case 's': cs2.input.gesture = SCALE ; break;
+         case 'y': cs2.input.gesture = YAW   ; break;
 	 default : return;
 	 }
          onClick('right');
       }
    }
+
+   // THE COMPUTER CLIENT SENDS MOUSE EVENTS TO THE WEARABLE.
+   //
+   // MOUSE DRAG ON THE TRACKPAD SETS ONE OF 9 GESTURE TYPES BY
+   // A CLICK (gt=0) OR A STROKE IN E,NE,N,NW,W,SW,S,SE (gt=1-8).
+
+   let parseGesture = (dx,dy) => {
+      if (dx*dx + dy*dy < 10*10)
+         return 0;
+      return 1 + (4 * (13/8 + Math.atan2(dx,dy)/Math.PI) >> 0) % 8;
+   }
+   let mx, my;
+
+   window.mousedown = e => {
+      cs2.input = {
+         state : 'press',
+         button: e.button,
+      };
+      mx = virtualCursorIsOn(canvas) ? canvas.vc.x : e.clientX;
+      my = virtualCursorIsOn(canvas) ? canvas.vc.y : e.clientY;
+      isDirty = true;
+   }
+   window.mouseup = e => {
+      let dx = (virtualCursorIsOn(canvas) ? canvas.vc.x : e.clientX) - mx;
+      let dy = (virtualCursorIsOn(canvas) ? canvas.vc.y : e.clientY) - my;
+      cs2.input = {
+         state  : 'release',
+         button : e.button,
+	 gesture: parseGesture(dx, dy),
+      };
+      isDirty = true;
+   }
+   document.addEventListener('contextmenu', e => e.preventDefault());
 
    // RESPOND TO KEY EVENTS ON THE COMPUTER KEYBOARD
 
@@ -345,16 +373,7 @@ export const init = async model => {
 
    // PARSE A SIMPLE GESTURE: CLICK => 0, AND STROKE IN A COMPASS DIRECTION => 1...8
 
-   let vcz = 0, vcs = [];
-
-   let parseGesture = (dx,dy) => {
-      if (dx*dx + dy*dy < 10*10)
-         return 0;
-      return 1 + (4 * (13/8 + Math.atan2(dx,dy)/Math.PI) >> 0) % 8;
-   }
-
    model.animate(() => {
-
 
       if (isComputer) {
 
@@ -382,24 +401,6 @@ export const init = async model => {
 	                            2.2+.5*Math.cos(model.time),-2).scale(.1);
          else
             bgText.scale(0);
-      }
-
-      // USE THE COMPUTER TRACKPAD TO SET ONE OF 9 GESTURE TYPES BY
-      // A CLICK (gt=0) OR A STROKE IN E,NE,N,NW,W,SW,S,SE (gt=1-8)
-      // TO SET THE MEANING OF WHAT THE POINTING FINGER DOES IN XR
-
-      if (virtualCursorIsOn(canvas)) {
-         if (canvas.vc.z && ! vcz)
-	    canvas.vc.x = canvas.vc.y = 0;
-         if (canvas.vc.z)
-	    vcs.push([canvas.vc.x,canvas.vc.y]);
-         if (! canvas.vc.z && vcz) {
-	    let dx = vcs[vcs.length-1][0] - vcs[0][0];
-	    let dy = vcs[vcs.length-1][1] - vcs[0][1];
-	    cs2.gesture = parseGesture(dx, dy);
-	    isDirty = true;
-         }
-         vcz = canvas.vc.z;
       }
 
       // WHEN A DRAWING IS FINISHED, IT MORPHS INTO ITS TARGET SHAPE
@@ -433,16 +434,32 @@ export const init = async model => {
 
       cs2 = server.synchronize('cs2');
 
-      // ON THE WEARABLE, DISPLAY ANY HELPFUL MESSAGES FOR THE PRESENTER
-      
       if (! isComputer) {
+
+         // THE WEARABLE RESPONDS TO COMPUTER MOUSE EVENTS
+
+         switch (cs2.input.state) {
+	 case 'press':
+	    console.log('mouse', cs2.input.button, 'pressed');
+	    cs2.input.state = 'down';
+	    isDirty = true;
+	    break;
+	 case 'release':
+	    console.log('mouse', cs2.input.button, 'released, gesture =', cs2.input.gesture);
+	    cs2.input.state = 'up';
+	    isDirty = true;
+	    break;
+	 }
+
+         // THE WEARABLE DISPLAYS ANY HELPFUL MESSAGES FOR THE PRESENTER
+
          while (messages.nChildren() > 0)
             messages.remove(0);
-         messages.addText(cs2.gesture==MOVE   ? 'move'
-	                : cs2.gesture==SCALE  ? 'scale'
-	                : cs2.gesture==YAW    ? 'yaw'
-	                : cs2.gesture==DELETE ? 'delete'
-	                : cs2.gesture==COLOR  ? 'color'
+         messages.addText(cs2.input.gesture==MOVE   ? 'move'
+	                : cs2.input.gesture==SCALE  ? 'scale'
+	                : cs2.input.gesture==YAW    ? 'yaw'
+	                : cs2.input.gesture==DELETE ? 'delete'
+	                : cs2.input.gesture==COLOR  ? 'color'
 			: '').color(.5,.75,1);
       }
 
@@ -464,15 +481,23 @@ export const init = async model => {
       for (let n = 0 ; n < cs2.objects.length ; n++) {
          let obj = cs2.objects[n];
 	 let object;
-	 if (obj.form == 'codeWindow') {
-	    object = objects.add()
+	 switch (obj.form) {
+	 case 'codeWindow':
+	    object = objects.add();
 	    object.addText('This is a code window.  \n\n\n\n\n\n\n\n\n\n\n')
 	          .scale(10/12)
 	          .move(-1,1,0)
 		  .scale(1/12);
-         }
-	 else
+            break;
+	 case 'slider':
+	    object = objects.add();
+	    object.add('cube').scale(.03,1,.01);
+	    object.add('cube').scale(.2,.01,.06);
+            break;
+	 default:
             object = objects.add(obj.form);
+	    break;
+         }
          object.move(obj.move).turnY(obj.yaw).scale(obj.scale).color(obj.color);
       }
 
