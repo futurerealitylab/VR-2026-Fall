@@ -21,6 +21,7 @@ FRANK	Shadows, reflection, refraction, fog
 EROS	Keyframe animation and storytelling
 KERU	Lesson iteration with an AI agent
 	Mixed reality with SO-101 robot
+	Mixed reality with Chessnut Move
 */
 
 let sequence = 'slidesKen';
@@ -29,6 +30,7 @@ virtualCursorOn(canvas);
 
 const MOVE=1, ADJUST=2, SCALE=3, YAW=5, DELETE=6, COLOR=7;
 
+let initState = () =>
 window.cs2 = {
    strokes: [],
    objects: [],
@@ -36,6 +38,8 @@ window.cs2 = {
    isTyping: false,
    input  : { state: 'up' },
 };
+
+initState();
 
 export const init = async model => {
 
@@ -71,18 +75,27 @@ export const init = async model => {
 
    let isDirty = false, ST = null, mode = null, timer, penDown, isBgText;
    let fakeXR = false, isPenDown = false;
+
    let shaderCode = `\
-color *= .5 +
-   noise(vAPos *
-         mix(7.5,10.,$0));`;
+color *= .5
+  + noise(2.*vAPos -
+  uTime*vec3(0.,$0,.4));`;
    let sliderValue = 0;
 
-   // CONVERT HAND-DRAWN SKETCHES TO 3D OBJECTS IN THE SCENE
+   // DEFINE SOME USEFUL SKETCH SHAPES
 
-   let matchCurves = new MatchCurves();
+   let squareNNCW  = [ [-1,-1,0],[-1, 1,0],[ 1, 1,0],[ 1,-1,0],[-1,-1,0] ];
+   let squareNNCCW = [ [-1,-1,0],[ 1,-1,0],[ 1, 1,0],[-1, 1,0],[-1,-1,0] ];
 
-   let squareNNCW = [ [-1,-1,0],[-1, 1,0],[ 1, 1,0],[ 1,-1,0],[-1,-1,0] ];
-   let squareNPCW = [ [-1, 1,0],[ 1, 1,0],[ 1,-1,0],[-1,-1,0],[-1, 1,0] ];
+   let squareNPCW  = [ [-1, 1,0],[ 1, 1,0],[ 1,-1,0],[-1,-1,0],[-1, 1,0] ];
+   let squareNPCCW = [ [-1, 1,0],[-1,-1,0],[ 1,-1,0],[ 1, 1,0],[-1, 1,0] ];
+
+   let squarePPCW  = [ [ 1, 1,0],[ 1,-1,0],[-1,-1,0],[-1, 1,0],[ 1, 1,0] ];
+   let squarePPCCW = [ [ 1, 1,0],[-1, 1,0],[-1,-1,0],[ 1,-1,0],[ 1, 1,0] ];
+
+   let squarePNCW  = [ [ 1,-1,0],[-1,-1,0],[-1, 1,0],[ 1, 1,0],[ 1,-1,0] ];
+   let squarePNCCW = [ [ 1,-1,0],[ 1, 1,0],[-1, 1,0],[-1,-1,0],[ 1,-1,0] ];
+
    let line0N0P = [ [ 0,-1,0],[ 0, 1,0] ];
    let line0P0N = [ [ 0, 1,0],[ 0,-1,0] ];
    let lineN0P0 = [ [-1, 0,0],[ 1, 0,0] ];
@@ -90,6 +103,7 @@ color *= .5 +
 
    let circle0NCW = [], circle0NCCW = [], circle0PCW = [], circle0PCCW = [];
    let circleN0CW = [], circleN0CCW = [], circleP0CW = [], circleP0CCW = [];
+
    for (let n = 0 ; n <= 30 ; n++) {
       let theta = 2 * Math.PI * n / 30, c = Math.cos(theta), s = Math.sin(theta);
 
@@ -103,6 +117,10 @@ color *= .5 +
       circleP0CW .push([ c,-s, 0]);
       circleP0CCW.push([ c, s, 0]);
    }
+
+   // CONVERT HAND-DRAWN SKETCHES TO 3D OBJECTS IN THE SCENE
+
+   let matchCurves = new MatchCurves();
 
    let sketch = {
       codeWindow: squareNPCW,
@@ -425,6 +443,8 @@ color *= .5 +
                    break; // Alt-f
          case '†': cs2.isTyping = 1 - cs2.isTyping;
 	           break; // Alt-t
+         case 'Backspace': initState();
+	           break; // Alt-Backspace
 	 }
       }
       else if (! cs2.isTyping) {
