@@ -7,9 +7,9 @@ import { virtualCursorOn, virtualCursorIsOn } from '../util/virtualCursor.js';
    We should each select a computer graphics topic
    to build 3D interactive ClearSpace content for:
 
-	GPU vertex and fragment shaders
-	Ray tracing, Phong reflectance
-	Shadows, reflection, refraction, fog
+KEN	GPU vertex and fragment shaders
+JAMES	Ray tracing, Phong reflectance
+FRANK	Shadows, reflection, refraction, fog
 	Noise and procedural texturing
 	Matrices and linear transformations
 	Polygons: cube/sphere/cylinder/torus
@@ -18,7 +18,9 @@ import { virtualCursorOn, virtualCursorIsOn } from '../util/virtualCursor.js';
 	Paths, spline curves and surfaces
 	Implicit surfaces, skinning+blending
 	Character animation
-	Keyframe animation and storytelling
+EROS	Keyframe animation and storytelling
+KERU	Lesson iteration with an AI agent
+	Mixed reality with SO-101 robot
 */
 
 let sequence = 'slidesKen';
@@ -68,6 +70,7 @@ export const init = async model => {
    }
 
    let isDirty = false, ST = null, mode = null, timer, penDown, isBgText;
+   let isDrawingOnComputer = false, isPenDown = false;
 
    // CONVERT HAND-DRAWN SKETCHES TO 3D OBJECTS IN THE SCENE
 
@@ -237,19 +240,43 @@ export const init = async model => {
       }
    }
 
+   let press = pos => {
+      mode = 'draw';
+      cs2.strokes.length = 0;
+      cs2.strokes.push([pos]);
+      isDirty = true;
+   }
+   let drag = pos => {
+      cs2.strokes[cs2.strokes.length-1].push(pos);
+      isDirty = true;
+   }
+   let release = hand => {
+      if (cs2.strokes[0].length < 10) {
+         onClick(hand);
+	 return;
+      }
+      ST = matchCurves.recognize(cs2.strokes);
+      mode = 'morph';
+      timer = 0;
+   }
+
    inputEvents.onPress = hand => {
       if (isComputer || mode == 'modify') return;
-
+      press(inputEvents.pos(hand));
+/*
       mode = 'draw';
       cs2.strokes.length = 0;
       cs2.strokes.push([inputEvents.pos(hand)]);
       isDirty = true;
+*/
    }
    inputEvents.onDrag = hand => {
       if (isComputer || mode == 'modify') return;
-
+      drag(inputEvents.pos(hand));
+/*
       cs2.strokes[cs2.strokes.length-1].push(inputEvents.pos(hand));
       isDirty = true;
+*/
    }
    inputEvents.onRelease = hand => {
       if (isComputer) return;
@@ -258,7 +285,8 @@ export const init = async model => {
          mode = null;
 	 return;
       }
-
+      release(hand);
+/*
       if (cs2.strokes[0].length < 10) {
          onClick(hand);
 	 return;
@@ -267,6 +295,7 @@ export const init = async model => {
       ST = matchCurves.recognize(cs2.strokes);
       mode = 'morph';
       timer = 0;
+*/
    }
    let onClick = hand => {
       if (isComputer) return;
@@ -335,7 +364,17 @@ export const init = async model => {
    }
    let mx, my;
 
+   const sw = window.screen.width, sh = window.screen.height;
+   let toScreen = e => [ 1.435 * (e.clientX-100 - sw/2) / (sw),
+                        -1.435 * (e.clientY- 40 - sh/2) / (sw) + 1.3, 0 ];
+
    window.mousedown = e => {
+      if (isDrawingOnComputer) {
+         press(toScreen(e));
+	 isPenDown = true;
+         return;
+      }
+
       cs2.input = {
          state : 'press',
          button: e.button,
@@ -344,7 +383,20 @@ export const init = async model => {
       my = virtualCursorIsOn(canvas) ? canvas.vc.y : e.clientY;
       isDirty = true;
    }
+   window.mousemove = e => {
+      if (isDrawingOnComputer) {
+         if (isPenDown)
+            drag(toScreen(e));
+         return;
+      }
+   }
    window.mouseup = e => {
+      if (isDrawingOnComputer) {
+	 release('right');
+	 isPenDown = false;
+         return;
+      }
+
       let dx = (virtualCursorIsOn(canvas) ? canvas.vc.x : e.clientX) - mx;
       let dy = (virtualCursorIsOn(canvas) ? canvas.vc.y : e.clientY) - my;
       cs2.input = {
@@ -363,10 +415,13 @@ export const init = async model => {
       isDirty = true;
    }
    window.keyup   = e => {
+      console.log(e.key);
       if (cs2.keyDown.Alt) {
          switch (e.key) {
+         case '∂': isDrawingOnComputer = ! isDrawingOnComputer;
+                   break; // Alt d
          case '†': cs2.isTyping = 1 - cs2.isTyping;
-	           break;
+	           break; // Alt t
 	 }
       }
       else if (! cs2.isTyping) {
