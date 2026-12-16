@@ -27,7 +27,7 @@ let sequence = 'slidesKen';
 
 virtualCursorOn(canvas);
 
-const MOVE=1, SCALE=3, YAW=5, DELETE=6, COLOR=7;
+const MOVE=1, ADJUST=2, SCALE=3, YAW=5, DELETE=6, COLOR=7;
 
 window.cs2 = {
    strokes: [],
@@ -112,7 +112,7 @@ export const init = async model => {
       matchCurves.addGlyphFromCurves(form, [ sketch[form] ], (time, T) =>
          matchCurves.animate( () => {
             if (time == 0)
-	       cs2.objects.push({form: form, yaw: 0});
+	       cs2.objects.push({form: form, yaw: 0, value: 0});
             let obj = cs2.objects[cs2.objects.length-1];
             if (time < 1) {
                obj.move = [T[0],T[1],T[2]];
@@ -194,25 +194,11 @@ export const init = async model => {
 	       obj.move = cg.add(obj.move, motion);
             }
 	    break;
-	    case YAW:
+	    case ADJUST:
 	    {
-	       let dx = p[0] - pos[hand][0];
 	       let obj = cs2.objects[index[hand]];
-	       obj.yaw += 4 * dx;
-            }
-	    break;
-	    case SCALE:
-	    {
-	       let dy = p[1] - pos[hand][1];
-	       let obj = cs2.objects[index[hand]];
-	       obj.scale = cg.scale(obj.scale, 1 + 2 * dy);
-	    }
-	    break;
-	    case DELETE:
-	    {
-	       cs2.objects.splice(index[hand], 1);
-	       index[hand] = -1;
-	       mode = null;
+	       let dy = (p[1] - pos[hand][1]) / obj.scale[1];
+	       obj.value = Math.max(-1, Math.min(1, obj.value + dy));
 	    }
 	    break;
 	    case COLOR:
@@ -223,6 +209,27 @@ export const init = async model => {
 	       objectColor = cg.add([clip(0),clip(1),clip(2)], cg.scale(d,4));
 	       obj.color = objectColor.slice();
 	    }
+	    break;
+	    case DELETE:
+	    {
+	       cs2.objects.splice(index[hand], 1);
+	       index[hand] = -1;
+	       mode = null;
+	    }
+	    break;
+	    case SCALE:
+	    {
+	       let dy = p[1] - pos[hand][1];
+	       let obj = cs2.objects[index[hand]];
+	       obj.scale = cg.scale(obj.scale, 1 + 2 * dy);
+	    }
+	    break;
+	    case YAW:
+	    {
+	       let dx = p[0] - pos[hand][0];
+	       let obj = cs2.objects[index[hand]];
+	       obj.yaw += 4 * dx;
+            }
 	    break;
 	 }
 	 isDirty = true;
@@ -269,39 +276,14 @@ export const init = async model => {
    inputEvents.onPress = hand => {
       if (isComputer || mode == 'modify') return;
       press(inputEvents.pos(hand));
-/*
-      mode = 'draw';
-      cs2.strokes.length = 0;
-      cs2.strokes.push([inputEvents.pos(hand)]);
-      isDirty = true;
-*/
    }
    inputEvents.onDrag = hand => {
       if (isComputer || mode == 'modify') return;
       drag(inputEvents.pos(hand));
-/*
-      cs2.strokes[cs2.strokes.length-1].push(inputEvents.pos(hand));
-      isDirty = true;
-*/
    }
    inputEvents.onRelease = hand => {
       if (isComputer) return;
       release(hand);
-/*
-      if (mode == 'modify') {
-         mode = null;
-	 return;
-      }
-
-      if (cs2.strokes[0].length < 10) {
-         onClick(hand);
-	 return;
-      }
-
-      ST = matchCurves.recognize(cs2.strokes);
-      mode = 'morph';
-      timer = 0;
-*/
    }
    let onClick = (p, hand) => {
       if (isComputer && !fakeXR) return;
@@ -348,6 +330,7 @@ export const init = async model => {
       }
       else {
          switch (key) {
+         case 'a': cs2.input.gesture = ADJUST; break;
          case 'c': cs2.input.gesture = COLOR ; break;
          case 'd': cs2.input.gesture = DELETE; break;
          case 'm': cs2.input.gesture = MOVE  ; break;
@@ -424,8 +407,7 @@ export const init = async model => {
          wearableKeyPress(e.key);
       isDirty = true;
    }
-   window.keyup   = e => {
-      console.log(e.key);
+   window.keyup = e => {
       if (cs2.keyDown.Alt) {
          switch (e.key) {
          case 'ƒ': fakeXR = ! fakeXR;
@@ -524,17 +506,22 @@ export const init = async model => {
 	    isDirty = true;
 	    break;
 	 }
+      }
+
+      if (! isComputer || fakeXR) {
 
          // THE WEARABLE DISPLAYS ANY HELPFUL MESSAGES FOR THE PRESENTER
 
          while (messages.nChildren() > 0)
             messages.remove(0);
-         messages.addText(cs2.input.gesture==MOVE   ? 'move'
-	                : cs2.input.gesture==SCALE  ? 'scale'
-	                : cs2.input.gesture==YAW    ? 'yaw'
-	                : cs2.input.gesture==DELETE ? 'delete'
-	                : cs2.input.gesture==COLOR  ? 'color'
-			: '').color(.5,.75,1);
+         if (mode == 'modify')
+            messages.addText(cs2.input.gesture==ADJUST ? 'adjust'
+	                   : cs2.input.gesture==COLOR  ? 'color'
+	                   : cs2.input.gesture==DELETE ? 'delete'
+	                   : cs2.input.gesture==MOVE   ? 'move'
+	                   : cs2.input.gesture==SCALE  ? 'scale'
+	                   : cs2.input.gesture==YAW    ? 'yaw'
+			   : '').color(.5,.75,1);
       }
 
       // EVERY ANIMATION FRAME, REBUILD THE USER'S DRAWING FROM THE SCENE STATE
@@ -566,8 +553,9 @@ export const init = async model => {
             break;
 	 case 'slider':
 	    object = objects.add();
-	    object.add('cube').scale(.03,1,.01);
-	    object.add('cube').scale(.2,.01,.06);
+	    object.add('tubeZ').move(0,obj.value,0).scale(.1);
+	    object.add('cube').scale(.05,1.05,.049);
+	    object.add('cube').scale(.025,1.025,.05).color(0,0,0).dull();
             break;
 	 default:
             object = objects.add(obj.form);
