@@ -70,7 +70,7 @@ export const init = async model => {
    }
 
    let isDirty = false, ST = null, mode = null, timer, penDown, isBgText;
-   let isDrawingOnComputer = false, isPenDown = false;
+   let fakeXR = false, isPenDown = false;
 
    // CONVERT HAND-DRAWN SKETCHES TO 3D OBJECTS IN THE SCENE
 
@@ -184,28 +184,26 @@ export const init = async model => {
    let index = {left: -1, right: -1};
    let pos = {left: [0,0,0], right: [0,0,0]};
 
-   inputEvents.onMove = hand => {
-      if (isComputer) return;
-
+   let move = (p, hand) => {
       if (mode == 'modify' && index[hand] >= 0) {
 	 switch (cs2.input.gesture) {
 	    default: // MOVE
 	    {
-	       let motion = cg.subtract(inputEvents.pos(hand), pos[hand]);
+	       let motion = cg.subtract(p, pos[hand]);
 	       let obj = cs2.objects[index[hand]];
 	       obj.move = cg.add(obj.move, motion);
             }
 	    break;
 	    case YAW:
 	    {
-	       let dx = inputEvents.pos(hand)[0] - pos[hand][0];
+	       let dx = p[0] - pos[hand][0];
 	       let obj = cs2.objects[index[hand]];
 	       obj.yaw += 4 * dx;
             }
 	    break;
 	    case SCALE:
 	    {
-	       let dy = inputEvents.pos(hand)[1] - pos[hand][1];
+	       let dy = p[1] - pos[hand][1];
 	       let obj = cs2.objects[index[hand]];
 	       obj.scale = cg.scale(obj.scale, 1 + 2 * dy);
 	    }
@@ -220,7 +218,7 @@ export const init = async model => {
 	    case COLOR:
 	    {
 	       let obj = cs2.objects[index[hand]];
-	       let d = cg.subtract(inputEvents.pos(hand), pos[hand]);
+	       let d = cg.subtract(p, pos[hand]);
 	       let clip = i => Math.max(0, Math.min(1, objectColor[i]));
 	       objectColor = cg.add([clip(0),clip(1),clip(2)], cg.scale(d,4));
 	       obj.color = objectColor.slice();
@@ -228,8 +226,36 @@ export const init = async model => {
 	    break;
 	 }
 	 isDirty = true;
-	 pos[hand] = inputEvents.pos(hand).slice();
       }
+      pos[hand] = p.slice();
+   }
+   let press = p => {
+      mode = 'draw';
+      cs2.strokes.length = 0;
+      cs2.strokes.push([p]);
+      isDirty = true;
+   }
+   let drag = p => {
+      cs2.strokes[cs2.strokes.length-1].push(p);
+      isDirty = true;
+   }
+   let release = (p, hand) => {
+      if (mode == 'modify') {
+         mode = null;
+	 return;
+      }
+      if (cs2.strokes[0].length < 10) {
+         onClick(p, hand);
+	 return;
+      }
+      ST = matchCurves.recognize(cs2.strokes);
+      mode = 'morph';
+      timer = 0;
+   }
+
+   inputEvents.onMove = hand => {
+      if (isComputer) return;
+      move(inputEvents.pos(hand), hand);
 
       if (hand == 'right') {
          let spaceDown = cs2.keyDown[' '];
@@ -238,26 +264,6 @@ export const init = async model => {
          if (! spaceDown &&   penDown) inputEvents.onRelease(hand);
          penDown = spaceDown;
       }
-   }
-
-   let press = pos => {
-      mode = 'draw';
-      cs2.strokes.length = 0;
-      cs2.strokes.push([pos]);
-      isDirty = true;
-   }
-   let drag = pos => {
-      cs2.strokes[cs2.strokes.length-1].push(pos);
-      isDirty = true;
-   }
-   let release = hand => {
-      if (cs2.strokes[0].length < 10) {
-         onClick(hand);
-	 return;
-      }
-      ST = matchCurves.recognize(cs2.strokes);
-      mode = 'morph';
-      timer = 0;
    }
 
    inputEvents.onPress = hand => {
@@ -280,13 +286,13 @@ export const init = async model => {
    }
    inputEvents.onRelease = hand => {
       if (isComputer) return;
-
+      release(hand);
+/*
       if (mode == 'modify') {
          mode = null;
 	 return;
       }
-      release(hand);
-/*
+
       if (cs2.strokes[0].length < 10) {
          onClick(hand);
 	 return;
@@ -297,8 +303,8 @@ export const init = async model => {
       timer = 0;
 */
    }
-   let onClick = hand => {
-      if (isComputer) return;
+   let onClick = (p, hand) => {
+      if (isComputer && !fakeXR) return;
 
       if (mode == 'modify') {
          mode = null;
@@ -306,7 +312,7 @@ export const init = async model => {
       }
 
       index[hand] = -1;
-      let ipos = inputEvents.pos(hand);
+      let ipos = p;
       for (let n = 0 ; n < objects.nChildren() ; n++) {
          let object = objects.child(n);
 	 let m = cg.mInverse(object.getMatrix());
@@ -348,7 +354,7 @@ export const init = async model => {
          case 's': cs2.input.gesture = SCALE ; break;
          case 'y': cs2.input.gesture = YAW   ; break;
 	 }
-         onClick('right');
+         onClick(pos.right, 'right');
       }
    }
 
@@ -369,7 +375,7 @@ export const init = async model => {
                         -1.435 * (e.clientY- 40 - sh/2) / (sw) + 1.3, 0 ];
 
    window.mousedown = e => {
-      if (isDrawingOnComputer) {
+      if (fakeXR) {
          press(toScreen(e));
 	 isPenDown = true;
          return;
@@ -384,15 +390,17 @@ export const init = async model => {
       isDirty = true;
    }
    window.mousemove = e => {
-      if (isDrawingOnComputer) {
+      if (fakeXR) {
          if (isPenDown)
             drag(toScreen(e));
+         else
+            move(toScreen(e), 'right');
          return;
       }
    }
    window.mouseup = e => {
-      if (isDrawingOnComputer) {
-	 release('right');
+      if (fakeXR) {
+	 release(toScreen(e), 'right');
 	 isPenDown = false;
          return;
       }
@@ -412,16 +420,18 @@ export const init = async model => {
 
    window.keydown = e => {
       cs2.keyDown[e.key] = true;
+      if (fakeXR)
+         wearableKeyPress(e.key);
       isDirty = true;
    }
    window.keyup   = e => {
       console.log(e.key);
       if (cs2.keyDown.Alt) {
          switch (e.key) {
-         case '∂': isDrawingOnComputer = ! isDrawingOnComputer;
-                   break; // Alt d
+         case 'ƒ': fakeXR = ! fakeXR;
+                   break; // Alt-f
          case '†': cs2.isTyping = 1 - cs2.isTyping;
-	           break; // Alt t
+	           break; // Alt-t
 	 }
       }
       else if (! cs2.isTyping) {
@@ -432,6 +442,8 @@ export const init = async model => {
          }
       }
       delete cs2.keyDown[e.key];
+      if (fakeXR)
+         wearableKeyRelease(e.key);
       isDirty = true;
    }
 
@@ -504,12 +516,10 @@ export const init = async model => {
 
          switch (cs2.input.state) {
 	 case 'press':
-	    console.log('mouse', cs2.input.button, 'pressed');
 	    cs2.input.state = 'down';
 	    isDirty = true;
 	    break;
 	 case 'release':
-	    console.log('mouse', cs2.input.button, 'released, gesture =', cs2.input.gesture);
 	    cs2.input.state = 'up';
 	    isDirty = true;
 	    break;
@@ -536,7 +546,8 @@ export const init = async model => {
          strokes.remove(0);
       if (showStrokes)
          for (let n = 0 ; n < cs2.strokes.length ; n++)
-            strokes.add(clay.strokeForm(cs2.strokes[n], .006, 'stroke'+n)).color(objectColor);
+	    if (cs2.strokes[n].length >= 2)
+               strokes.add(clay.strokeForm(cs2.strokes[n], .006, 'stroke'+n)).color(objectColor);
 
       // EVERY ANIMATION FRAME, REBUILD ALL 3D OBJECTS FROM THE SCENE STATE
 
