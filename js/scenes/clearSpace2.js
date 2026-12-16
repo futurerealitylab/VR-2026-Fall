@@ -71,6 +71,11 @@ export const init = async model => {
 
    let isDirty = false, ST = null, mode = null, timer, penDown, isBgText;
    let fakeXR = false, isPenDown = false;
+   let shaderCode = `\
+color *= .5 +
+   noise(vAPos *
+         mix(7.5,10.,$0));`;
+   let sliderValue = 0;
 
    // CONVERT HAND-DRAWN SKETCHES TO 3D OBJECTS IN THE SCENE
 
@@ -123,6 +128,11 @@ export const init = async model => {
 	    else if (! obj.isFinishedMorphing) {
 	       obj.isFinishedMorphing = true;
                obj.scale = cg.scale([1,1,1], T[3] * (1 + .012 / T[3]));
+	       switch (form) {
+	       case 'codeWindow':
+	          obj.value = shaderCode;
+		  break;
+	       }
 	       isDirty = true;
 	    }
          } )
@@ -199,6 +209,7 @@ export const init = async model => {
 	       let obj = cs2.objects[index[hand]];
 	       let dy = (p[1] - pos[hand][1]) / obj.scale[1];
 	       obj.value = Math.max(-1, Math.min(1, obj.value + dy));
+	       sliderValue = obj.value + .001;
 	    }
 	    break;
 	    case COLOR:
@@ -423,6 +434,19 @@ export const init = async model => {
          case 'ArrowLeft' : loadPrevSlide(); break;
          }
       }
+      else if (index.right >= 0) {
+         let obj = cs2.objects[index.right];
+	 if (obj.form == 'codeWindow')
+	    switch (e.key) {
+	    case 'Backspace':
+	       obj.value = obj.value.slice(0,obj.value.length-1);
+	       break;
+            default:
+	       obj.value += e.key;
+	       break;
+	    }
+      }
+
       delete cs2.keyDown[e.key];
       if (fakeXR)
          wearableKeyRelease(e.key);
@@ -538,6 +562,17 @@ export const init = async model => {
 
       // EVERY ANIMATION FRAME, REBUILD ALL 3D OBJECTS FROM THE SCENE STATE
 
+      let evalParams = (text, values) => {
+         let parts = text.split('$');
+	 text = parts[0];
+	 for (let n = 1 ; n < parts.length ; n++) {
+	    let i = parts[n].charCodeAt(0) - 48;
+	    let value = i >= 0 && i < values.length ? values[i] : '0.0';
+	    text += value + parts[n].substring(1);
+	 }
+	 return text;
+      }
+
       while(objects.nChildren() > 0)
          objects.remove(0);
       for (let n = 0 ; n < cs2.objects.length ; n++) {
@@ -546,10 +581,7 @@ export const init = async model => {
 	 switch (obj.form) {
 	 case 'codeWindow':
 	    object = objects.add();
-	    object.addText('This is a code window.  \n\n\n\n\n\n\n\n\n\n\n')
-	          .scale(10/12)
-	          .move(-1,1,0)
-		  .scale(1/12);
+	    object.addText(padText(obj.value,30,15)).move(-1,1,0).scale(1/15);
             break;
 	 case 'slider':
 	    object = objects.add();
@@ -558,7 +590,21 @@ export const init = async model => {
 	    object.add('cube').scale(.025,1.025,.05).color(0,0,0).dull();
             break;
 	 default:
+	    let p0 = cg.round(model.time, 2);
+
+            let codeToInsert = evalParams(shaderCode, [cg.round(sliderValue,2)]);
+	    console.log(codeToInsert);
             object = objects.add(obj.form);
+	    if (obj.form == 'sphere') {
+	       object.flag('uMyShader');
+	       object.customShader(`
+	       uniform int uMyShader;
+	       -----------------------
+	       if (uMyShader == 1) {
+	          ${codeToInsert}
+	       }
+	       `);
+	    }
 	    break;
          }
          object.move(obj.move).turnY(obj.yaw).scale(obj.scale).color(obj.color);
@@ -587,6 +633,19 @@ export const init = async model => {
       worldCoords = cg.mMultiply(worldCoords, m);
       clay.root().setMatrix(worldCoords); 
       clay.inverseRootMatrix = cg.mInverse(worldCoords);
+   }
+
+   let padText = (text, nCols=1, nRows=1) => {
+      let lines = text.split('\n');
+      for (let row = 0 ; row < lines.length ; row++)
+         while (lines[row].length < nCols)
+            lines[row] += ' ';
+      while (lines.length < nRows-1)
+         lines.push('');
+      text = '';
+      for (let row = 0 ; row < lines.length ; row++)
+         text += lines[row] + '\n';
+      return text;
    }
 }
 

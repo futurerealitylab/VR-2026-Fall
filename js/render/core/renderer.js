@@ -757,8 +757,9 @@ vec3 lighting_contribution(
     }
 
     if (uText == 1) {
-       opacity = texture(uSampler[15],uv).r < .5 ? 1. : .5;
-       color = diffuse;
+       opacity = texture(uSampler[15],uv).r < .5 ? 1. : .25;
+       //color = diffuse;
+       color = vec3(0.);
     }
     
     if (opacity == 0.)

@@ -311,16 +311,6 @@ export class InlineViewerHelper {
        }
     }
 
-    if (e.key == 'b') {
-       window.isBackFace = ! window.isBackFace;
-       return;
-    }
-
-    if (e.key == 'h') {
-       header.hidden = ! header.hidden;
-       return;
-    }
-
     if (window.interactMode != 4 && e.key == 't' && this._isSpaceKeyDown) {
        if (window.interactMode == 3)
           window.interactMode = 0;
