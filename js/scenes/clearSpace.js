@@ -21,7 +21,7 @@ FRANK	Shadows, reflection, refraction, fog
 EROS	Keyframe animation and storytelling
 KERU	Lesson iteration with an AI agent
 	Mixed reality with SO-101 robot
-	Mixed reality with Chessnut Move
+	Mixed reality with Chessnut Move to teach sorting
 */
 
 let sequence = 'slidesKen';
@@ -181,31 +181,6 @@ color *= .5
    }
    let loadNextSlide = () => loadSlide((slideIndex + 1) % slides.length);
    let loadPrevSlide = () => loadSlide((slideIndex + slides.length - 1) % slides.length);
-
-   // PLACE SOME EXAMPLE OBJECTS TO FLOAT IN THE SCENE (WE WILL EVENTUALLY REMOVE THIS).
-
-   if (isComputer) {
-      let bgMessage = `
- This is an example 
- of a thing that is
- being shown behind 
- the presenter when 
- they are against a 
- white wall.
-`;
-      bgText = background.addText(bgMessage).scale(0);
-      loadSlide(0);
-   }
-
-   let box = scene.add().move(-.25,1.5,0).turnY(.5).scale(.1,.1,.05);
-   box.add('cube').move(0,0, .5).scale(1,1,.5).color(0,.5,1);
-   box.add('cube').move(0,0,-.5).scale(1,1,.5).color(1,0,0);
-
-   let textForm = 'text object';
-   clay.textForm(textForm, 10, 5);
-   let textObj = scene.add().move( .25,1.5,0).turnY(-.5);
-   textObj.add(textForm).textShader().scale(.02).move(-5,5,0);
-   clay.textSet(textForm, "This is\nan example\nof a block\nof text\nto read.");
 
    // ON THE WEARABLE, RESPOND TO A FINGER OR A CONTROLLER MOVING IN 3D
 
@@ -516,15 +491,6 @@ color *= .5
 	         .scale(2 * slide.txtrSize[0] / slide.txtrSize[1], 2, 1);
             slide.isPlaced = true;
          }
-
-	 // ON THE COMPUTER SHOW AN EXAMPLE OF BACKGROUND TEXT
-	 // THIS IS JUST TO SHOW CAPABILITY; WE WILL REMOVE THIS SOON
-
-         if (isBgText)
-            bgText.identity().move(-1.1+   Math.sin(model.time),
-	                            2.2+.5*Math.cos(model.time),-2).scale(.1);
-         else
-            bgText.scale(0);
       }
 
       // WHEN A DRAWING IS FINISHED, IT MORPHS INTO ITS TARGET SHAPE
