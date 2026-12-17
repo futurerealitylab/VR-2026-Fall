@@ -123,7 +123,7 @@ color *= .5
    let matchCurves = new MatchCurves();
 
    let sketch = {
-      codeWindow: squareNPCW,
+      textWindow: squareNPCW,
       cube      : squareNNCW,
       slider    : line0N0P,
       sphere    : circle0PCW,
@@ -147,8 +147,8 @@ color *= .5
 	       obj.isFinishedMorphing = true;
                obj.scale = cg.scale([1,1,1], T[3] * (1 + .012 / T[3]));
 	       switch (form) {
-	       case 'codeWindow':
-	          obj.value = shaderCode;
+	       case 'textWindow':
+	          obj.value = { text: shaderCode, index: shaderCode.length };
 		  break;
 	       }
 	       isDirty = true;
@@ -215,13 +215,6 @@ color *= .5
    let move = (p, hand) => {
       if (mode == 'modify' && index[hand] >= 0) {
 	 switch (cs2.input.gesture) {
-	    default: // MOVE
-	    {
-	       let motion = cg.subtract(p, pos[hand]);
-	       let obj = cs2.objects[index[hand]];
-	       obj.move = cg.add(obj.move, motion);
-            }
-	    break;
 	    case ADJUST:
 	    {
 	       let obj = cs2.objects[index[hand]];
@@ -245,6 +238,13 @@ color *= .5
 	       index[hand] = -1;
 	       mode = null;
 	    }
+	    break;
+	    case MOVE:
+	    {
+	       let motion = cg.subtract(p, pos[hand]);
+	       let obj = cs2.objects[index[hand]];
+	       obj.move = cg.add(obj.move, motion);
+            }
 	    break;
 	    case SCALE:
 	    {
@@ -437,6 +437,7 @@ color *= .5
       isDirty = true;
    }
    window.keyup = e => {
+      console.log('key:', e.key);
       if (cs2.keyDown.Alt) {
          switch (e.key) {
          case 'ƒ': fakeXR = ! fakeXR;
@@ -456,15 +457,36 @@ color *= .5
       }
       else if (index.right >= 0) {
          let obj = cs2.objects[index.right];
-	 if (obj.form == 'codeWindow')
-	    switch (e.key) {
+	 if (obj.form == 'textWindow') {
+	    let text = obj.value.text;
+	    let i = obj.value.index;
+	    let key = e.key;
+	    switch (key) {
+	    case 'Enter': key = '\n'; break;
+	    }
+	    switch (key) {
+            case 'Shift':
+            case 'ArrowUp':
+            case 'ArrowDown':
+	       break;
+            case 'ArrowRight':
+	       i = Math.min(i+1, text.length);
+	       break;
+            case 'ArrowLeft':
+	       i = Math.max(0, i-1);
+	       break;
 	    case 'Backspace':
-	       obj.value = obj.value.slice(0,obj.value.length-1);
+	       text = text.slice(0,i-1) + text.slice(i);
+	       i--;
 	       break;
             default:
-	       obj.value += e.key;
+	       text = text.slice(0,i) + key + text.slice(i);
+	       i++;
 	       break;
 	    }
+	    obj.value.text = text;
+	    obj.value.index = i;
+	 }
       }
 
       delete cs2.keyDown[e.key];
@@ -599,9 +621,28 @@ color *= .5
          let obj = cs2.objects[n];
 	 let object;
 	 switch (obj.form) {
-	 case 'codeWindow':
+	 case 'textWindow':
+
 	    object = objects.add();
-	    object.addText(padText(obj.value,30,15)).move(-1,1,0).scale(1/15);
+	    let text = obj.value.text;
+	    let index = obj.value.index;
+
+	    // SHOW TEXT
+
+	    object.addText(padText(text,30,15)).move(-1,1,0).scale(1/15);
+
+	    // SHOW CURSOR
+
+	    let lines = text.split('\n');
+	    loop:
+	    for (let row=0, i=0 ; row < lines.length ; row++)
+	    for (let col=0 ; col <= lines[row].length ; col++, i++)
+	       if (i == index) {
+	          object.add('cube').color(0,1,2).opacity(.4)
+			.move((col+.5)/15-1,1-(2*row+1)/15,0).scale(1/30,1/15,1/3000);
+	          break loop;
+	       }
+
             break;
 	 case 'slider':
 	    object = objects.add();
@@ -613,7 +654,6 @@ color *= .5
 	    let p0 = cg.round(model.time, 2);
 
             let codeToInsert = evalParams(shaderCode, [cg.round(sliderValue,2)]);
-	    console.log(codeToInsert);
             object = objects.add(obj.form);
 	    if (obj.form == 'sphere') {
 	       object.flag('uMyShader');
