@@ -130,22 +130,26 @@ color *= .5
    };
 
    let objectColor = [.5,.5,.5];
+   let morphTime = 0;
 
    for (let form in sketch)
       matchCurves.addGlyphFromCurves(form, [ sketch[form] ], (time, T) =>
          matchCurves.animate( () => {
+	    morphTime = time;
             if (time == 0)
 	       cs2.objects.push({form: form, yaw: 0, value: 0});
             let obj = cs2.objects[cs2.objects.length-1];
             if (time < 1) {
                obj.move = [T[0],T[1],T[2]];
-               obj.scale = cg.scale([T[3],T[3],T[3]*time], 1 + .012 / T[3]);
+               obj.scale = [T[3],T[3],T[3]*time];
                obj.color = objectColor;
 	       isDirty = true;
             }
 	    else if (! obj.isFinishedMorphing) {
 	       obj.isFinishedMorphing = true;
-               obj.scale = cg.scale([1,1,1], T[3] * (1 + .012 / T[3]));
+               obj.scale = [T[3],T[3],T[3]];
+               cs2.strokes.length = 0;
+	       morphTime = 0;
 	       switch (form) {
 	       case 'textWindow':
 	          obj.value = { text: shaderCode, index: shaderCode.length };
@@ -566,7 +570,8 @@ color *= .5
       if (showStrokes)
          for (let n = 0 ; n < cs2.strokes.length ; n++)
 	    if (cs2.strokes[n].length >= 2)
-               strokes.add(clay.strokeForm(cs2.strokes[n], .006, 'stroke'+n)).color(objectColor);
+               strokes.add(clay.strokeForm2(cs2.strokes[n],
+	                   .006 * (1-morphTime), 'stroke'+n)).color(objectColor);
 
       // EVERY ANIMATION FRAME, REBUILD ALL 3D OBJECTS FROM THE SCENE STATE
 

@@ -614,6 +614,57 @@ export function Clay(gl, canvas) {
       return form;
    }
 
+   this.strokeForm2 = (p, r=.01, id='') => {
+      const r3 = 1 / Math.sqrt(3);
+      const form = id + ':' + p.length;
+      let vertexData = [], y = [], z = [];
+      for (let n = 0 ; n < p.length ; n++) {
+         let x = cg.subtract(p[n==0?n:n-1], p[n==0?n+1:n]);
+         y.push(cg.normalize(cg.cross([0,0,1], x)));
+         z.push(cg.normalize(cg.cross(x, y[n])));
+      }
+      for (let i = 0 ; i < 6 ; i++) {
+         let v0 = (i-.5)/6, v = i/6, v1 = (i+.5)/6;
+         let c0 = Math.cos(2 * Math.PI * v0);
+         let s0 = Math.sin(2 * Math.PI * v0);
+         let c  = Math.cos(2 * Math.PI * v );
+         let s  = Math.sin(2 * Math.PI * v );
+         let c1 = Math.cos(2 * Math.PI * v1);
+         let s1 = Math.sin(2 * Math.PI * v1);
+	 let v00=[], v10=[], v01=[], v11=[];
+         for (let n = 0 ; n < p.length-1 ; n++) {
+	    for (let i = 0 ; i < 3 ; i++) {
+	       let P0 = p[n][i], P1 = p[n+1][i];
+	       let Y0 = y[n][i], Y1 = y[n+1][i];
+	       let Z0 = z[n][i], Z1 = z[n+1][i];
+	       let y0 = c * Y0 - s * Z0;
+	       let y1 = c * Y1 - s * Z1;
+	       let z0 = s * Y0 + c * Z0;
+	       let z1 = s * Y1 + c * Z1;
+               v00[i] = P0 + r * (z0 - r3 * y0);
+               v10[i] = P1 + r * (z1 - r3 * y1);
+               v01[i] = P0 + r * (z0 + r3 * y0);
+               v11[i] = P1 + r * (z1 + r3 * y1);
+	       v00[3+i] = s0 * Y0 + c0 * Z0;
+	       v01[3+i] = s1 * Y0 + c1 * Z0;
+	       v10[3+i] = s0 * Y1 + c0 * Z1;
+	       v11[3+i] = s1 * Y1 + c1 * Z1;
+            }
+	    v00[6] = v01[6] =  n    / (p.length-1);
+	    v10[6] = v11[6] = (n+1) / (p.length-1);
+	    v00[7] = v10[7] = v0;
+	    v01[7] = v11[7] = v1;
+            let V00 = v00.flat();
+            let V10 = v10.flat();
+            let V01 = v01.flat();
+            let V11 = v11.flat();
+            vertexData.push(V01,V10,V00, V01,V11,V10);
+         }
+      }
+      clay.defineMesh(form, clay.trianglesMesh(vertexData));
+      return form;
+   }
+
 let udfTextIndex = 0;
 
 let M = new cg.Matrix();
