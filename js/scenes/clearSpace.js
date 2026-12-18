@@ -28,12 +28,13 @@ let sequence = 'slidesKen';
 
 virtualCursorOn(canvas);
 
-const MOVE=1, ADJUST=2, SCALE=3, YAW=5, DELETE=6, COLOR=7;
+const MOVE=1, LINK=2, SCALE=3, ADJUST=4, YAW=5, DELETE=6, COLOR=7;
 
 let initState = () =>
 window.cs2 = {
    strokes: [],
    objects: [],
+   links  : [],
    keyDown: {},
    isTyping: false,
    input  : { state: 'up' },
@@ -344,7 +345,10 @@ color *= .5
          case 'm': cs2.input.gesture = MOVE  ; break;
          case 's': cs2.input.gesture = SCALE ; break;
          case 'y': cs2.input.gesture = YAW   ; break;
+         case '-': mode = null; return;
+         default : return;
 	 }
+	 mode = null;
          onClick(pos.right, 'right');
       }
    }
@@ -570,8 +574,9 @@ color *= .5
       if (showStrokes)
          for (let n = 0 ; n < cs2.strokes.length ; n++)
 	    if (cs2.strokes[n].length >= 2)
-               strokes.add(clay.strokeForm2(cs2.strokes[n],
-	                   .006 * (1-morphTime), 'stroke'+n)).color(objectColor);
+               strokes.add(clay.ribbonForm(cs2.strokes[n],
+	                   .016 * (1-morphTime), 'stroke'+n))
+		      .color(objectColor).flag('uShimmer');
 
       // EVERY ANIMATION FRAME, REBUILD ALL 3D OBJECTS FROM THE SCENE STATE
 

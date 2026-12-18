@@ -446,6 +446,7 @@ precision highp float; // HIGH PRECISION FLOATS
  uniform int uTexture;
  uniform int uText;
  uniform int uTxtr;
+ uniform int uShimmer;
  uniform int uBumpTexture;
  uniform int uBumpTxtr;
  uniform int uTransparentTexture;
@@ -760,7 +761,16 @@ vec3 lighting_contribution(
        opacity = texture(uSampler[15],uv).r < .5 ? 1. : .25;
        color = 2. * diffuse;
     }
-    
+
+    if (uShimmer == 1) {
+       float t = 4. * uv.y * (1. - uv.y);
+       t = t * t * t;
+       t = t * t * t;
+       t *= .75 + noise(120. * vAPos);
+       fragColor = vec4(0,0,0,t);
+       return;
+    }
+
     if (opacity == 0.)
        discard;
        
