@@ -102,7 +102,8 @@ mtt.init();
 
 // CHECK TO SEE WHETHER THE CLIENT DEVICE IS USING AN IMU.
 
-window.isHeadset = navigator.userAgent.indexOf('Oculus') >= 0;
+//window.isHeadset = navigator.userAgent.indexOf('Oculus') >= 0;
+window.isHeadset = /Oculus|Android/i.test(navigator.userAgent);
 
 // RETURNS AN OBJECT WITH FIELDS:
 //    near   : float

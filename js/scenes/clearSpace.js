@@ -63,7 +63,9 @@ export const init = async model => {
    // CHECK WHETHER THIS IS THE COMPUTER CLIENT OR THE WEARABLE CLIENT
 
    window.interactMode = 4;
-   let isComputer = navigator.userAgent.toLowerCase().includes('33.0.0');
+   //let isComputer = navigator.userAgent.toLowerCase().includes('33.0.0');
+   //let isComputer = ! window.isHeadset; //This variable is set in immersive-pre.js //This should now check for androidXR or Oculus
+   let isComputer = ! /Oculus|Android|CrOS/i.test(navigator.userAgent);
 
    // SET UP THE VIDEO OF THE PRESENTER THAT WILL BE SEEN ON THE COMPUTER
 
@@ -76,6 +78,7 @@ export const init = async model => {
 
    let isDirty = false, ST = null, mode = null, timer, penDown, isBgText;
    let fakeXR = false, isPenDown = false;
+   let perfMonitoring = true; //turn on performance monitor with alt + p
 
    let shaderCode = `\
 color *= .5
@@ -187,6 +190,14 @@ color *= .5
    let loadNextSlide = () => loadSlide((slideIndex + 1) % slides.length);
    let loadPrevSlide = () => loadSlide((slideIndex + slides.length - 1) % slides.length);
 
+   //PERF TEXTBOX SETUP
+   clay.textForm('perfText', 100, 5);
+   let perfObj = model.add('perfText').textShader().move(-.5, 2, -1).scale(.05);
+   let perfMsg = { scene: 0, strokes: 0, objects: 0 };
+   let perfAvg = (key, ms) => perfMsg[key] = .9 * perfMsg[key] + .1 * ms;
+   let framerate = 0;
+   let avgDelta = 1/60;
+
    // ON THE WEARABLE, RESPOND TO A FINGER OR A CONTROLLER MOVING IN 3D
 
    let index = {left: -1, right: -1};
@@ -260,7 +271,7 @@ color *= .5
          mode = null;
 	 return;
       }
-      if (cs2.strokes[0].length < 10) {
+      if (! cs2.strokes[0] || cs2.strokes[0].length < 10) {
          onClick(p, hand);
 	 return;
       }
@@ -271,7 +282,9 @@ color *= .5
 
    inputEvents.onMove = hand => {
       if (isComputer) return;
-      move(inputEvents.pos(hand), hand);
+      let p = inputEvents.pos(hand);
+      if (! p) return;              // HAND IS NOT CURRENTLY TRACKED
+      move(p, hand);
 
       if (hand == 'right') {
          let spaceDown = cs2.keyDown[' '];
@@ -284,15 +297,18 @@ color *= .5
 
    inputEvents.onPress = hand => {
       if (isComputer || mode == 'modify') return;
-      press(inputEvents.pos(hand));
+      let p = inputEvents.pos(hand);
+      if (p) press(p);
    }
    inputEvents.onDrag = hand => {
       if (isComputer || mode == 'modify') return;
-      drag(inputEvents.pos(hand));
+      let p = inputEvents.pos(hand);
+      if (p && cs2.strokes.length > 0) drag(p);
    }
    inputEvents.onRelease = hand => {
       if (isComputer) return;
-      release(hand);
+      let p = inputEvents.pos(hand);
+      if (p) release(p, hand);
    }
    let onClick = (p, hand) => {
       if (isComputer && !fakeXR) return;
@@ -424,11 +440,13 @@ color *= .5
       if (cs2.keyDown.Alt) {
          switch (e.key) {
          case 'ƒ': fakeXR = ! fakeXR;
-                   break; // Alt-f
+            break; // Alt-f
          case '†': cs2.isTyping = 1 - cs2.isTyping;
-	           break; // Alt-t
+	         break; // Alt-t
          case 'Backspace': initState();
-	           break; // Alt-Backspace
+	         break; // Alt-Backspace
+         case 'p': perfMonitoring = ! perfMonitoring
+            break;
 	 }
       }
       else if (! cs2.isTyping) {
@@ -480,7 +498,24 @@ color *= .5
 
    // PARSE A SIMPLE GESTURE: CLICK => 0, AND STROKE IN A COMPASS DIRECTION => 1...8
 
+   //______________ANIMATE_LOOP________________
    model.animate(() => {
+
+      //This is for performance monitoring stuff
+      let tA = performance.now();   // START OF SCENE TIMING
+      if(perfMonitoring) {
+         perfObj.opacity(1);
+         clay.textSet('perfText', "Frametime: " + (avgDelta * 1000).toFixed(2) + "\nFramerate: " + framerate.toFixed(1) + "\nscene: " + perfMsg.scene.toFixed(1) + "\nstrokeMS " + perfMsg.strokes.toFixed(2) + " objsMS " + perfMsg.objects.toFixed(2)
+               + "\nnStrokePts " + cs2.strokes.reduce((a, s) => a + s.length, 0) + " numObjs " + cs2.objects.length); 
+         //clay.textSet('perfText', navigator.userAgent.slice(0, 120));
+
+               avgDelta = .9 * avgDelta + .1 * model.deltaTime;
+         framerate = 1/avgDelta;
+      }
+      else
+      {
+         perfObj.opacity(0);
+      }
 
       if (isComputer) {
 
@@ -569,6 +604,7 @@ color *= .5
       if (cs2.strokes.length > 0 && cs2.strokes[0].length == 1)
          showStrokes = true;
 
+      let tK = performance.now();   // START OF STROKE TIMING
       while (strokes.nChildren() > 0)
          strokes.remove(0);
       if (showStrokes)
@@ -577,6 +613,8 @@ color *= .5
                strokes.add(clay.ribbonForm(cs2.strokes[n],
 	                   .016 * (1-morphTime), 'stroke'+n))
 		      .color(objectColor).flag('uShimmer');
+      perfAvg('strokes', performance.now() - tK);
+      let tO = performance.now();   // START OF OBJECTS TIMING
 
       // EVERY ANIMATION FRAME, REBUILD ALL 3D OBJECTS FROM THE SCENE STATE
 
@@ -645,6 +683,7 @@ color *= .5
          }
          object.move(obj.move).turnY(obj.yaw).scale(obj.scale).color(obj.color);
       }
+      perfAvg('objects', performance.now() - tO);
 
       // RELAY KEYBOARD EVENTS FROM THE COMPUTER TO THE WEARABLE
 
@@ -659,6 +698,7 @@ color *= .5
          for (let key in cs2.keyDown)
             keyDown[key] = true;
       }
+      perfAvg('scene', performance.now() - tA);
    });
 
    let keyDown = {};
