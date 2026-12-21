@@ -25,11 +25,17 @@ JOSH	Knot theory
 	Mixed reality with Chessnut Move to teach sorting
 */
 
+// THE EIGHT PRINCIPAL COMPASS DIRECTIONS
+
+const _E=1, _NE=2, _N=3, _NW=4, _W=5, _SW=6, _S=7, _SE=8;
+
 let sequence = 'slidesKen';
 
 virtualCursorOn(canvas);
 
-const MOVE=1, LINK=2, SCALE=3, ADJUST=4, YAW=5, DELETE=6, COLOR=7;
+// THE USER SELECTS A MODIFY MODE BY SWIPING IN A COMPASS DIRECTION
+
+const MOVE=_E, LINK=_NE, SCALE=_N, ADJUST=_NW, YAW=_W, DELETE=_SW, COLOR=_S;
 
 let initState = () =>
 window.cs2 = {
@@ -87,44 +93,58 @@ color *= .5
 
    // DEFINE SOME USEFUL SKETCH SHAPES
 
-   let squareNNCW  = [ [-1,-1,0],[-1, 1,0],[ 1, 1,0],[ 1,-1,0],[-1,-1,0] ];
-   let squareNNCCW = [ [-1,-1,0],[ 1,-1,0],[ 1, 1,0],[-1, 1,0],[-1,-1,0] ];
+   let curve = {};
 
-   let squareNPCW  = [ [-1, 1,0],[ 1, 1,0],[ 1,-1,0],[-1,-1,0],[-1, 1,0] ];
-   let squareNPCCW = [ [-1, 1,0],[-1,-1,0],[ 1,-1,0],[ 1, 1,0],[-1, 1,0] ];
+   curve.squareNNCW  = [ [-1,-1,0],[-1, 1,0],[ 1, 1,0],[ 1,-1,0],[-1,-1,0] ];
+   curve.squareNNCCW = [ [-1,-1,0],[ 1,-1,0],[ 1, 1,0],[-1, 1,0],[-1,-1,0] ];
 
-   let squarePPCW  = [ [ 1, 1,0],[ 1,-1,0],[-1,-1,0],[-1, 1,0],[ 1, 1,0] ];
-   let squarePPCCW = [ [ 1, 1,0],[-1, 1,0],[-1,-1,0],[ 1,-1,0],[ 1, 1,0] ];
+   curve.squareNPCW  = [ [-1, 1,0],[ 1, 1,0],[ 1,-1,0],[-1,-1,0],[-1, 1,0] ];
+   curve.squareNPCCW = [ [-1, 1,0],[-1,-1,0],[ 1,-1,0],[ 1, 1,0],[-1, 1,0] ];
 
-   let squarePNCW  = [ [ 1,-1,0],[-1,-1,0],[-1, 1,0],[ 1, 1,0],[ 1,-1,0] ];
-   let squarePNCCW = [ [ 1,-1,0],[ 1, 1,0],[-1, 1,0],[-1,-1,0],[ 1,-1,0] ];
+   curve.squarePPCW  = [ [ 1, 1,0],[ 1,-1,0],[-1,-1,0],[-1, 1,0],[ 1, 1,0] ];
+   curve.squarePPCCW = [ [ 1, 1,0],[-1, 1,0],[-1,-1,0],[ 1,-1,0],[ 1, 1,0] ];
 
-   let line0N0P = [ [ 0,-1,0],[ 0, 1,0] ];
-   let line0P0N = [ [ 0, 1,0],[ 0,-1,0] ];
-   let lineN0P0 = [ [-1, 0,0],[ 1, 0,0] ];
-   let lineP0N0 = [ [ 1, 0,0],[-1, 0,0] ];
+   curve.squarePNCW  = [ [ 1,-1,0],[-1,-1,0],[-1, 1,0],[ 1, 1,0],[ 1,-1,0] ];
+   curve.squarePNCCW = [ [ 1,-1,0],[ 1, 1,0],[-1, 1,0],[-1,-1,0],[ 1,-1,0] ];
 
-   let circle0NCW = [], circle0NCCW = [], circle0PCW = [], circle0PCCW = [];
-   let circleN0CW = [], circleN0CCW = [], circleP0CW = [], circleP0CCW = [];
+   curve.line0N0P = [ [ 0,-1,0],[ 0, 1,0] ];
+   curve.line0P0N = [ [ 0, 1,0],[ 0,-1,0] ];
+   curve.lineN0P0 = [ [-1, 0,0],[ 1, 0,0] ];
+   curve.lineP0N0 = [ [ 1, 0,0],[-1, 0,0] ];
+
+   curve.circle0NCW  = [];
+   curve.circle0NCCW = [];
+   curve.circle0PCW  = [];
+   curve.circle0PCCW = [];
+   curve.circleN0CW  = [];
+   curve.circleN0CCW = [];
+   curve.circleP0CW  = [];
+   curve.circleP0CCW = [];
 
    for (let n = 0 ; n <= 30 ; n++) {
       let theta = 2 * Math.PI * n / 30, c = Math.cos(theta), s = Math.sin(theta);
 
-      circle0NCW .push([-s,-c, 0]);
-      circle0NCCW.push([ s,-c, 0]);
-      circle0PCW .push([ s, c, 0]);
-      circle0PCCW.push([-s, c, 0]);
+      curve.circle0NCW .push([-s,-c, 0]);
+      curve.circle0NCCW.push([ s,-c, 0]);
+      curve.circle0PCW .push([ s, c, 0]);
+      curve.circle0PCCW.push([-s, c, 0]);
 
-      circleN0CW .push([-c, s, 0]);
-      circleN0CCW.push([-c,-s, 0]);
-      circleP0CW .push([ c,-s, 0]);
-      circleP0CCW.push([ c, s, 0]);
+      curve.circleN0CW .push([-c, s, 0]);
+      curve.circleN0CCW.push([-c,-s, 0]);
+      curve.circleP0CW .push([ c,-s, 0]);
+      curve.circleP0CCW.push([ c, s, 0]);
    }
 
-   let arc = [];
+   curve.arcE = [];
+   curve.arcN = [];
+   curve.arcW = [];
+   curve.arcS = [];
    for (let n = 0 ; n <= 30 ; n++) {
       let t = n / 30;
-      arc.push([2*t-1, t*(1-t), 0]);
+      curve.arcE.push([2*t-1, t*(1-t), 0]);
+      curve.arcN.push([t*(1-t), 2*t-1, 0]);
+      curve.arcW.push([1-2*t, t*(t-1), 0]);
+      curve.arcS.push([t*(t-1), 1-2*t, 0]);
    }
 
    let createLinkPath = link => {
@@ -134,14 +154,16 @@ color *= .5
       if (i >= 0 && j >= 0 && i != j) {
          let objA = cs2.objects[i], sA = objA.scale[0];
          let objB = cs2.objects[j], sB = objB.scale[0];
-         let A = cg.add(objA.move, [ sA, sA, 0]);
-         let B = cg.add(objB.move, [-sB, sB, 0]);
-         let d = cg.distance(A, B)/2;
+         let A = objA.move;
+         let B = objB.move;
+	 let U = cg.normalize(cg.subtract(B, A));
+	 let V = cg.normalize(cg.cross([0,0,1], U));
+	 A = cg.add(A, cg.scale(cg.add     (V,U), sA));
+	 B = cg.add(B, cg.scale(cg.subtract(V,U), sB));
+	 V = cg.scale(V, .5 * cg.distance(A,B));
          for (let n = 0 ; n <= 30 ; n++) {
             let t = n / 30;
-            let p = cg.mix(A, B, t);
-            p[1] += d * t * (1 - t);
-            path.push(p);
+            path.push(cg.add(cg.mix(A, B, t), cg.scale(V, t * (1-t))));
          }
       }
       return path;
@@ -152,11 +174,13 @@ color *= .5
    let matchCurves = new MatchCurves();
 
    let sketch = {
-      textWindow: squareNPCW,
-      cube      : squareNNCW,
-      slider    : line0N0P,
-      sphere    : circle0PCW,
-      link      : arc,
+      textWindow: curve.squareNPCW,
+      cube      : curve.squareNNCW,
+      slider    : curve.line0N0P,
+      sphere    : curve.circle0PCW,
+      linkE     : curve.arcE,
+      linkW     : curve.arcW,
+      linkS     : curve.arcS,
    };
 
    let objectColor = [.5,.5,.5];
@@ -167,11 +191,15 @@ color *= .5
          matchCurves.animate( () => {
 	    morphTime = time;
             if (time == 0) {
-	       cs2.objects.push({form: form, id: nextId++, yaw: 0, value: 0});
 	       switch (form) {
-	       case 'link':
+	       case 'linkE':
+	       case 'linkN':
+	       case 'linkW':
+	       case 'linkS':
+	          form = 'link';
 	          break;
 	       }
+	       cs2.objects.push({form: form, id: nextId++, yaw: 0, value: 0});
             }
             let obj = cs2.objects[cs2.objects.length-1];
             if (time < 1) {
