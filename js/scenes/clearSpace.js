@@ -64,7 +64,8 @@ export const init = async model => {
    // CHECK WHETHER THIS IS THE COMPUTER CLIENT OR THE WEARABLE CLIENT
 
    window.interactMode = 4;
-   let isComputer = navigator.userAgent.toLowerCase().includes('33.0.0');
+   //let isComputer = navigator.userAgent.toLowerCase().includes('33.0.0');
+   let isComputer = !window.isHeadset;
 
    // SET UP THE VIDEO OF THE PRESENTER THAT WILL BE SEEN ON THE COMPUTER
 
@@ -503,10 +504,10 @@ color *= .5
    window.keyup = e => {
       console.log('key:', e.key);
       if (cs2.keyDown.Alt) {
-         switch (e.key) {
-         case 'ƒ': fakeXR = ! fakeXR;
+         switch (e.code) {
+         case 'KeyF': fakeXR = ! fakeXR;
                    break; // Alt-f
-         case '†': cs2.isTyping = 1 - cs2.isTyping;
+         case 'KeyT': cs2.isTyping = 1 - cs2.isTyping;
 	           break; // Alt-t
          case 'Backspace': initState();
 	           break; // Alt-Backspace
