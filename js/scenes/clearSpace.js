@@ -445,7 +445,7 @@ color *= .5
 	         break; // Alt-t
          case 'Backspace': initState();
 	         break; // Alt-Backspace
-         case 'p': case 'π': perfMonitoring = ! perfMonitoring
+         case 'p': perfMonitoring = ! perfMonitoring
             break;
 	 }
       }
