@@ -565,7 +565,7 @@ export function Clay(gl, canvas) {
          let v10 = [ cg.subtract(p[n+1], y[n+1]), z[n+1], 0,0 ].flat();
          let v01 = [ cg.add     (p[n  ], y[n  ]), z[n  ], 0,1 ].flat();
          let v11 = [ cg.add     (p[n+1], y[n+1]), z[n+1], 0,1 ].flat();
-         vertexData.push(v01,v00,v10, v01,v10,v11);
+         vertexData.push(v01,v10,v00, v01,v11,v10);
       }
       clay.defineMesh(form, clay.trianglesMesh(vertexData));
       return form;
@@ -804,7 +804,7 @@ let prevMesh = null;
 let prevTextureResource  = null;
 let prevTextureBindPoint = -1;
 
-let drawMesh = (mesh, materialId, textureSrc, txtr, bumpTextureSrc, bumptxtr, dull, flags, customShader, opacity, view) => {
+let drawMesh = (mesh, materialId, textureSrc, txtr, bumpTextureSrc, bumptxtr, dull, flags, params, customShader, opacity, view) => {
    if (!this.renderingIsActive || opacity < .01)
       return;
 
@@ -875,6 +875,9 @@ let drawMesh = (mesh, materialId, textureSrc, txtr, bumpTextureSrc, bumptxtr, du
       for (let flag in flags)
          setUniform('1i', flag, 1);
 
+   setUniform('1fv', '_', params);
+
+
    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
 
 
@@ -921,6 +924,8 @@ let drawMesh = (mesh, materialId, textureSrc, txtr, bumpTextureSrc, bumptxtr, du
    if (flags)
       for (let flag in flags)
          setUniform('1i', flag, 0);
+
+   setUniform('1fv', '_', params);
 
    if (customShader) {
       window.customShader = '';
@@ -2147,7 +2152,7 @@ let fl = 5;                                                          // CAMERA F
 
    // DRAW ROUTINE THAT ALLOWS CUSTOM COLORS, TEXTURES AND TRANSFORMATIONS
 
-   let draw = (mesh,color,move,turn,size,texture,txtr,bumpTexture,bumptxtr,dull,flags,customShader,opacity,view) => {
+   let draw = (mesh,color,move,turn,size,texture,txtr,bumpTexture,bumptxtr,dull,flags,params,customShader,opacity,view) => {
 
       // IF NEEDED, CREATE A NEW MATERIAL FOR THIS COLOR.
 
@@ -2191,7 +2196,7 @@ let fl = 5;                                                          // CAMERA F
          M.scale(size);
 
       if (! isNaN(M.getValue()[0]))
-         drawMesh(mesh, color, texture, txtr, bumpTexture, bumptxtr, dull, flags, customShader, opacity, view);
+         drawMesh(mesh, color, texture, txtr, bumpTexture, bumptxtr, dull, flags, params, customShader, opacity, view);
 
       if (move || turn || size)
          M.restore();
@@ -2476,7 +2481,7 @@ let fl = 5;                                                          // CAMERA F
                                                      info   : S[n].info
                                                    }));
                }
-               draw(formMesh[name], materialId, null, null, null, S[n].texture, S[n].txtr, S[n].bumpTexture, S[n].bumptxtr, S[n].dull, S[n].flags, S[n].customShader, S[n].opacity, S[n].view);
+               draw(formMesh[name], materialId, null, null, null, S[n].texture, S[n].txtr, S[n].bumpTexture, S[n].bumptxtr, S[n].dull, S[n].flags, S[n].params, S[n].customShader, S[n].opacity, S[n].view);
                M.restore();
                if (m && m.texture)
                   delete m.texture;
@@ -2668,6 +2673,7 @@ function Node(_form) {
          children: childJson,
          precision: node._precision,
          flags: node._flags,
+         params: node._params,
          isHUD: node._isHUD,
          animate: node._animate,
          update: node._update,
@@ -2734,6 +2740,7 @@ function Node(_form) {
       this._bumptxtr = -1;
       this._precision = 1;
       this._flags    = {};
+      this._params   = [];
       this._customShader = '';
       this._isHUD    = false;
       this._audioIdx = null;
@@ -2780,6 +2787,7 @@ function Node(_form) {
       child._parent = this;
       child._precision = null;
       child._flags  = null;
+      child._params = null;
       child._customShader = null;
       this.dataTree.children.push(child.dataTree);
       if (form == 'label')
@@ -2917,6 +2925,12 @@ function Node(_form) {
       }
       else if (this._flags)
          delete this._flags[name];
+      return this;
+   }
+   this.param = (index, value) => {
+      if (this._params == null)
+         this._params = [];
+      this._params[index] = value;
       return this;
    }
    this.customShader = value => { 
@@ -3256,18 +3270,13 @@ function Node(_form) {
             rounded: this.prop('_bevel'),
             sign: 1,
             symmetry: 0,
-/*
-            texture: form == 'label' ? DEFAULT_FONT
-                                     : this.prop('_texture'),
-            txtr: this.prop('_txtr'),
-*/
             texture: this.prop('_texture'),
             txtr: form == 'label' ? 15 : this.prop('_txtr'),
-
             bumpTexture: this.prop('_bumpTexture'),
             bumptxtr: this.prop('_bumptxtr'),
             form: form,
             flags: this.prop('_flags'),
+            params: this.prop('_params'),
             customShader: this.prop('_customShader'),
             M: cg.mMultiply(vmi, rm)
          };

@@ -441,6 +441,7 @@ precision highp float; // HIGH PRECISION FLOATS
  uniform mat4  uInvModel;
  uniform sampler2D uSampler[16];
  uniform float uDull;
+ uniform float _[16];                // USER DEFINED INPUT PARAMETERS
 
  uniform int uMirrored;
  uniform int uTexture;
