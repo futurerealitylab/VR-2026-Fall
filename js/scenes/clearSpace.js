@@ -89,7 +89,6 @@ export const init = async model => {
 color *= .5
   + noise(2.*vAPos -
   uTime*vec3(0.,_[0],.4));`;
-   let sliderValue = 0;
 
    // DEFINE SOME USEFUL SKETCH SHAPES
 
@@ -203,41 +202,39 @@ color *= .5
             }
             let obj = cs2.objects[cs2.objects.length-1];
             if (time < 1) {
-	       switch (form) {
-	       case 'link':
+	       if (form == 'link') {
 		  let stroke = cs2.strokes[0];
-		  if (! stroke || stroke.length < 2)
+		  if (stroke && stroke.length >= 2) {
+		     let pointA = stroke[0];
+		     let pointB = stroke[stroke.length-1];
+		     let i = findObjectAtPoint(pointA);
+		     let j = findObjectAtPoint(pointB);
+		     if (i >= 0) obj.A = cs2.objects[i].id;
+		     if (j >= 0) obj.B = cs2.objects[j].id;
+		     obj.move = [0,0,0];
+		     obj.scale = [1,1,1];
+                     cs2.strokes.length = 0;
+                  }
+               }
+	       else {
+		  switch (form) {
+	          case 'textWindow':
+	             obj.output = { type: 'text', text: shaderCode, index: shaderCode.length };
 		     break;
-		  let pointA = stroke[0];
-		  let pointB = stroke[stroke.length-1];
-		  let i = findObjectAtPoint(pointA);
-		  let j = findObjectAtPoint(pointB);
-		  if (i >= 0) obj.A = cs2.objects[i].id;
-		  if (j >= 0) obj.B = cs2.objects[j].id;
-		  obj.move = [0,0,0];
-		  obj.scale = [1,1,1];
-                  cs2.strokes.length = 0;
-	          break;
-	       default:
+		  case 'slider':
+	             obj.output = { type: 'value', value: 0 };
+		     break;
+                  }
                   obj.move = [T[0],T[1],T[2]];
                   obj.scale = [T[3],T[3],T[3]*time];
                   obj.color = objectColor;
-	          break;
                }
 	       isDirty = true;
             }
 	    else if (! obj.isFinishedMorphing) {
 	       obj.isFinishedMorphing = true;
-	       switch (form) {
-	       case 'textWindow':
-	          obj.value = { text: shaderCode, index: shaderCode.length };
-		  break;
-               case 'link':
-		  break;
-               default:
+	       if (form != 'link')
                   obj.scale = [T[3],T[3],T[3]];
-                  break;
-               }
                cs2.strokes.length = 0;
 	       morphTime = 0;
 	       isDirty = true;
@@ -283,8 +280,7 @@ color *= .5
 	    {
 	       let obj = cs2.objects[index[hand]];
 	       let dy = (p[1] - pos[hand][1]) / obj.scale[1];
-	       obj.value = Math.max(-1, Math.min(1, obj.value + dy));
-	       sliderValue = obj.value + .001;
+	       obj.output.value = Math.max(-1, Math.min(1, obj.output.value + dy));
 	    }
 	    break;
 	    case COLOR:
@@ -556,16 +552,20 @@ color *= .5
       else if (index.right >= 0) {
          let obj = cs2.objects[index.right];
 	 if (obj.form == 'textWindow') {
-	    let text = obj.value.text;
-	    let i = obj.value.index;
+	    let text = obj.output.text;
+	    let i = obj.output.index;
 	    let key = e.key;
 	    switch (key) {
 	    case 'Enter': key = '\n'; break;
 	    }
 	    switch (key) {
             case 'Shift':
+	       break;
             case 'ArrowUp':
+	       i = textUp(text, i);
+	       break;
             case 'ArrowDown':
+	       i = textDown(text, i);
 	       break;
             case 'ArrowRight':
 	       i = Math.min(i+1, text.length);
@@ -582,8 +582,8 @@ color *= .5
 	       i++;
 	       break;
 	    }
-	    obj.value.text = text;
-	    obj.value.index = i;
+	    obj.output.text = text;
+	    obj.output.index = i;
 	 }
       }
 
@@ -591,6 +591,23 @@ color *= .5
       if (fakeXR)
          wearableKeyRelease(e.key);
       isDirty = true;
+   }
+
+   let textUp = (text, i) => {
+      let j, k;
+      for (j = i ; j > 0 && text.charAt(j-1) != '\n' ; j--) ;
+      if (j == 0) return i;
+      for (k = j-1 ; k > 0 && text.charAt(k-1) != '\n' ; k--) ;
+      return k + Math.min(i-j, j-1-k);
+   }
+
+   let textDown = (text, i) => {
+      let j, k, l;
+      for (k = i+1 ; k < text.length && text.charAt(k-1) != '\n' ; k++) ;
+      if (k == text.length) return i;
+      for (j = i ; j > 0 && text.charAt(j-1) != '\n' ; j--) ;
+      for (l = k ; l < text.length && text.charAt(l+1) != '\n' ; l++) ;
+      return k + Math.min(i-j, l-k);
    }
 
    // PARSE A SIMPLE GESTURE: CLICK => 0, AND STROKE IN A COMPASS DIRECTION => 1...8
@@ -677,6 +694,8 @@ color *= .5
 	                   : cs2.input.gesture==SCALE  ? 'scale'
 	                   : cs2.input.gesture==YAW    ? 'yaw'
 			   : '').color(.5,.75,1);
+         if (cs2.isTyping)
+            messages.addText('typing mode').move(0,-2,0).scale(.7);
       }
 
       // EVERY ANIMATION FRAME, REBUILD THE USER'S DRAWING FROM THE SCENE STATE
@@ -693,32 +712,29 @@ color *= .5
 	                   .016 * (1-morphTime), 'stroke'+n))
 		      .color(objectColor).flag('uShimmer');
 
-      // EVERY ANIMATION FRAME, REBUILD ALL 3D OBJECTS FROM THE SCENE STATE
-
-      let evalParams = (text, values) => {
-         let parts = text.split('$');
-	 text = parts[0];
-	 for (let n = 1 ; n < parts.length ; n++) {
-	    let i = parts[n].charCodeAt(0) - 48;
-	    let value = i >= 0 && i < values.length ? values[i] : '0.0';
-	    text += value + parts[n].substring(1);
-	 }
-	 return text;
-      }
-
       // FOLLOW AND ACT ON ALL ACTIVE LINKS
 
+      for (let n = 0 ; n < cs2.objects.length ; n++)
+         cs2.objects[n].input = [];
       for (let n = 0 ; n < cs2.objects.length ; n++) {
          let obj = cs2.objects[n];
-	 if (obj.form == 'link') {
+	 switch (obj.form) {
+	 case 'link':
             let i = findObjectIndexFromID(obj.A);
             let j = findObjectIndexFromID(obj.B);
-	    if (i >= 0 && j >= 0)
-	       cs2.objects[j].value = cs2.objects[i].value;
+	    if (i >= 0 && j >= 0) {
+	       let objA = cs2.objects[i];
+	       let objB = cs2.objects[j];
+	       if (objA.output)
+	          objB.input.push(objA.output);
+            }
+            break;
+	 case 'default':
+            break;
 	 }
       }
 
-      // DISPLAY ALL OBJECTS
+      // DISPLAY ALL OBJECTS, REBUILDING FROM THE SCENE STATE
 
       while(objects.nChildren() > 0)
          objects.remove(0);
@@ -729,8 +745,8 @@ color *= .5
 	 switch (obj.form) {
 	 case 'textWindow':
 
-	    let text = obj.value.text;
-	    let index = obj.value.index;
+	    let text = obj.output.text;
+	    let index = obj.output.index;
 
 	    // SHOW TEXT
 
@@ -752,7 +768,7 @@ color *= .5
             }
             break;
 	 case 'slider':
-	    object.add('tubeZ').move(0,obj.value,0).scale(.1);
+	    object.add('tubeZ').move(0,obj.output.value,0).scale(.1);
 	    object.add('cube').scale(.05,1.05,.049);
 	    object.add('cube').scale(.025,1.025,.05).color(0,0,0).dull();
             break;
@@ -774,23 +790,23 @@ color *= .5
 	    }
 	    break;
 	 default:
-/*
-	    let p0 = cg.round(model.time, 2);
-            let codeToInsert = evalParams(shaderCode, [cg.round(sliderValue,2)]);
-*/
-            let codeToInsert = shaderCode;
             object.add(obj.form);
-	    if (obj.form == 'sphere') {
-	       object.flag('uMyShader');
-               object.param(0, obj.value);
-	       object.customShader(`
-	       uniform int uMyShader;
-	       -----------------------
-	       if (uMyShader == 1) {
-	          ${codeToInsert}
-	       }
-	       `);
-	    }
+	    let np = 0;
+	    for (let n = 0 ; n < obj.input.length ; n++)
+	       switch (obj.input[n].type) {
+	       case 'text':
+	          let code = obj.input[n].text;
+	          object.flag('uCustomShader');
+	          object.customShader(`
+	             uniform int uCustomShader;
+	             --------------------------
+	             if (uCustomShader == 1) { ${code} }
+		  `);
+	          break;
+	       case 'value':
+                  object.param(np++, obj.input[n].value);
+	          break;
+               }
 	    break;
          }
          object.move(obj.move).turnY(obj.yaw).scale(obj.scale).color(obj.color);
