@@ -476,8 +476,13 @@ color *= .5
    let mx, my;
 
    const sw = window.screen.width, sh = window.screen.height;
-   let toScreen = e => [ 1.44 * (e.clientX-110 - sw/2) / (sw),
-                        -1.44 * (e.clientY- 70 - sh/2) / (sw) + 1.3, 0 ];
+
+   let toScreen = e => 
+      background.aspectRatio > 1.5 
+      ? [ 1.44 * (e.clientX-110 - sw/2) / (sw),
+         -1.44 * (e.clientY- 70 - sh/2) / (sw) + 1.3, 0 ]
+      : [ 1.6 * (e.clientX - sw/2) / sw,
+         -1.6 * (e.clientY - sh/2) / sw + 1.29, 0 ];
 
    window.mousedown = e => {
       if (fakeXR) {

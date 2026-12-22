@@ -1,5 +1,5 @@
 export let videoBackground2 = async (model, dNear=2, dFar=10, isGreenScreen) => {
-      let w = 1280, h = 720, webcam = [], d = [dFar,dNear];
+      let webcam = [], d = [dFar,dNear];
       webcam[0] = model.add('square2');
       let bgObj = model.add();
       webcam[1] = model.add('square2');
@@ -7,7 +7,7 @@ export let videoBackground2 = async (model, dNear=2, dFar=10, isGreenScreen) => 
       video.playsInline = true;
       video.autoplay = true;
       const videoStream = await navigator.mediaDevices.getUserMedia({
-        video: { width: { ideal: w }, height: { ideal: h } },
+        video: { },
         audio: false,
       });
       video.srcObject = videoStream;
@@ -18,8 +18,6 @@ export let videoBackground2 = async (model, dNear=2, dFar=10, isGreenScreen) => 
 	 -------------------------------------------------
          if (uWebcam == 1)
             color = rgba.rgb;
-	 //if (vUV.x < .5)
-	    //color = vec3(.98,.91,.88);
          if (uCutout == 1) {
 	    if (uGreenScreen == 1) {
 	       if (color.g > color.r + color.b)
@@ -39,12 +37,14 @@ export let videoBackground2 = async (model, dNear=2, dFar=10, isGreenScreen) => 
          }
       `;
       model.txtrSrc(14, video);
+      let ar = video.videoWidth / video.videoHeight;
       for (let i = 0 ; i < 2 ; i++)
-         webcam[i].move(0,1.6,1-d[i]).scale(w/h*d[i],d[i],1)
+         webcam[i].move(0,1.6,1-d[i]).scale(16/9*d[i], 16/9*d[i]/ar, 1)
 	          .txtr(14).flag('uWebcam')
 		  .customShader(customShader);
       webcam[1].flag('uCutout');
       if (isGreenScreen)
          webcam[1].flag('uGreenScreen');
+      bgObj.aspectRatio = ar;
       return bgObj;
 }
