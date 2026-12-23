@@ -2805,7 +2805,7 @@ function Node(_form) {
       return child;
    }
 
-   this.addText = text => {
+   this.addText = (text, align=.5) => {
       let lines = text.split('\n'), maxChars = 0;
       for (let n in lines)
          maxChars = Math.max(maxChars, lines[n].length);
@@ -2813,7 +2813,9 @@ function Node(_form) {
       let form = 'TEXT' + text;
       clay.textForm(form, maxChars, lines.length);
       clay.textSet(form, text);
-      return this.add(form).textShader();
+      let obj = this.add();
+      obj.add(form).textShader().move(-maxChars * align, 0, 0);
+      return obj;
    }
 
    this.addImage = (image, txtr=1) => {

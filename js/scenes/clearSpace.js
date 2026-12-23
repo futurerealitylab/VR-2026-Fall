@@ -688,6 +688,9 @@ color *= .5
 
          while (messages.nChildren() > 0)
             messages.remove(0);
+
+         messages.addText('PRESENTER VIEW').move(0,2,0);
+
          if (mode == 'modify')
             messages.addText(cs2.input.gesture==ADJUST ? 'adjust'
 	                   : cs2.input.gesture==COLOR  ? 'color'
@@ -696,6 +699,7 @@ color *= .5
 	                   : cs2.input.gesture==SCALE  ? 'scale'
 	                   : cs2.input.gesture==YAW    ? 'yaw'
 			   : '').color(.5,.75,1);
+
          if (cs2.isTyping)
             messages.addText('typing mode').move(0,-2,0).scale(.7);
       }
