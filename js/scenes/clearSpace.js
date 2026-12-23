@@ -35,7 +35,7 @@ virtualCursorOn(canvas);
 
 // THE USER SELECTS A MODIFY MODE BY SWIPING IN A COMPASS DIRECTION
 
-const MOVE=_E, LINK=_NE, SCALE=_N, ADJUST=_NW, YAW=_W, DELETE=_SW, COLOR=_S;
+const MOVE=_E, LINK=_NE, SCALE=_N, ADJUST=_NW, ROTATE=_W, DELETE=_SW, COLOR=_S;
 
 let initState = () =>
 window.cs2 = {
@@ -93,6 +93,8 @@ color *= .5
    // DEFINE SOME USEFUL SKETCH SHAPES
 
    let curve = {};
+
+   curve.NPNNPNPP = [ [-1,1,0],[-1,-1,0],[1,-1,0],[1,1,0] ];
 
    curve.squareNNCW  = [ [-1,-1,0],[-1, 1,0],[ 1, 1,0],[ 1,-1,0],[-1,-1,0] ];
    curve.squareNNCCW = [ [-1,-1,0],[ 1,-1,0],[ 1, 1,0],[-1, 1,0],[-1,-1,0] ];
@@ -178,6 +180,7 @@ color *= .5
       slider    : curve.line0N0P,
       sphere    : curve.circle0PCW,
       torusZ    : curve.circleP0CW,
+      tubeY     : curve.NPNNPNPP,
       tubeZ     : curve.circle0NCW,
       linkE     : curve.arcE,
       linkW     : curve.arcW,
@@ -200,7 +203,13 @@ color *= .5
 	          form = 'link';
 	          break;
 	       }
-	       cs2.objects.push({form: form, id: nextId++, yaw: 0, value: 0});
+	       cs2.objects.push({
+	          form: form,
+		  id: nextId++,
+		  yaw: 0,
+		  pitch: 0,
+		  value: 0
+	       });
             }
             let obj = cs2.objects[cs2.objects.length-1];
             if (time < 1) {
@@ -315,11 +324,13 @@ color *= .5
 	       obj.scale = cg.scale(obj.scale, 1 + 2 * dy);
 	    }
 	    break;
-	    case YAW:
+	    case ROTATE:
 	    {
 	       let dx = p[0] - pos[hand][0];
+	       let dy = p[1] - pos[hand][1];
 	       let obj = cs2.objects[index[hand]];
-	       obj.yaw += 4 * dx;
+	       obj.yaw   += 4 * dx;
+	       obj.pitch -= 4 * dy;
             }
 	    break;
 	 }
@@ -452,7 +463,8 @@ color *= .5
          case 'd': setGesture(DELETE); break;
          case 'm': setGesture(MOVE  ); break;
          case 's': setGesture(SCALE ); break;
-         case 'y': setGesture(YAW   ); break;
+         case 'x': setGesture(PITCH ); break;
+         case 'y': setGesture(ROTATE); break;
          case '-': setGesture(null  ); mode = null; isDirty = true; return;
          default : return;
 	 }
@@ -697,7 +709,7 @@ color *= .5
 	                   : cs2.input.gesture==DELETE ? 'delete'
 	                   : cs2.input.gesture==MOVE   ? 'move'
 	                   : cs2.input.gesture==SCALE  ? 'scale'
-	                   : cs2.input.gesture==YAW    ? 'yaw'
+	                   : cs2.input.gesture==ROTATE ? 'rotate'
 			   : '').color(.5,.75,1);
 
          if (cs2.isTyping)
@@ -820,7 +832,11 @@ color *= .5
                }
 	    break;
          }
-         object.move(obj.move).turnY(obj.yaw).scale(obj.scale).color(obj.color);
+         object.move(obj.move)
+	       .turnY(obj.yaw)
+	       .turnX(obj.pitch)
+	       .scale(obj.scale)
+	       .color(obj.color);
       }
 
       // RELAY KEYBOARD EVENTS FROM THE COMPUTER TO THE WEARABLE
