@@ -177,6 +177,8 @@ color *= .5
       cube      : curve.squareNNCW,
       slider    : curve.line0N0P,
       sphere    : curve.circle0PCW,
+      torusZ    : curve.circleP0CW,
+      tubeZ     : curve.circle0NCW,
       linkE     : curve.arcE,
       linkW     : curve.arcW,
       linkS     : curve.arcS,
@@ -705,12 +707,17 @@ color *= .5
 
       while (strokes.nChildren() > 0)
          strokes.remove(0);
-      if (showStrokes)
+      if (showStrokes) {
+         let isCharcoal = ! isComputer;
          for (let n = 0 ; n < cs2.strokes.length ; n++)
-	    if (cs2.strokes[n].length >= 2)
-               strokes.add(clay.ribbonForm(cs2.strokes[n],
-	                   .016 * (1-morphTime), 'stroke'+n))
-		      .color(objectColor).flag('uShimmer');
+	    if (cs2.strokes[n].length >= 2) {
+               let stroke = strokes.add(clay.ribbonForm(cs2.strokes[n],
+	                           (isCharcoal ? .016 : .006) * (1-morphTime), 'stroke'+n))
+		                   .color(isCharcoal ? objectColor : [0,0,0]);
+               if (isCharcoal)
+	          stroke.flag('uShimmer');
+            }
+      }
 
       // FOLLOW AND ACT ON ALL ACTIVE LINKS
 
@@ -760,7 +767,7 @@ color *= .5
 	       for (let row=0, i=0 ; row < lines.length ; row++)
 	       for (let col=0 ; col <= lines[row].length ; col++, i++)
 	          if (i == index) {
-	             object.add('cube').color(0,1,2).opacity(.4)
+	             object.add('cube').color(1,0,0).opacity(.3)
 			   .move((2*col+1)/30-1, 1-(2*row+1)/15, 0)
 			   .scale(1/30, 1/15, 1/3000);
 	             break loop;
