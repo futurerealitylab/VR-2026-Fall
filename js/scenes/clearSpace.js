@@ -243,6 +243,7 @@ color *= .5
 	       });
             }
             let obj = cs2.objects[cs2.objects.length-1];
+	    index[drawingHand] = cs2.objects.length-1;
             if (time < 1) {
 	       if (form == 'link') {
 		  let stroke = cs2.strokes[0];
@@ -316,6 +317,17 @@ color *= .5
 
    let index = {left: -1, right: -1};
    let pos = {left: [0,0,0], right: [0,0,0]};
+   let drawingHand = 'right';
+
+   let removeLinksTo = i => {
+      let id = cs2.objects[i].id;
+      for (let n = 0 ; n < cs2.objects.length ; n++) {
+         let obj = cs2.objects[n];
+         if (obj.form == 'link')
+            if (obj.A == id || obj.B == id)
+	       cs2.objects.splice(n--, 1);
+      }
+   }
 
    let move = (p, hand) => {
       if (mode == 'modify' && index[hand] >= 0) {
@@ -338,6 +350,7 @@ color *= .5
 	    break;
 	    case DELETE:
 	    {
+	       removeLinksTo(index[hand]);
 	       cs2.objects.splice(index[hand], 1);
 	       index[hand] = -1;
 	       mode = null;
@@ -400,6 +413,7 @@ color *= .5
       ST = matchCurves.recognize(cs2.strokes);
       mode = 'morph';
       timer = 0;
+      drawingHand = hand;
    }
 
    inputEvents.onMove = hand => {
@@ -779,7 +793,6 @@ color *= .5
 
 	    // SHOW TEXT
 
-	    //object.addText(padText(text,30,15)).move(-1,1,0).scale(1/15);
 	    object.addText(padText(text,30,15)).move(0,1,0).scale(1/15);
 
 	    // SHOW CURSOR
@@ -844,6 +857,22 @@ color *= .5
 	       .turnX(obj.pitch)
 	       .scale(obj.scale)
 	       .color(obj.color);
+      }
+
+      // IF THERE IS A SELECTED OBJECT, HIGHLIGHT IT FOR PRESENTER
+
+      if (! isComputer || fakeXR) {
+         for (let hand in index)
+            if (index[hand] >= 0) {
+	       let obj = cs2.objects[index[hand]];
+	       if (obj.form != 'link')
+	          objects.add('cube').move(obj.move)
+	                             .turnY(obj.yaw)
+	                             .turnX(obj.pitch)
+	                             .scale(cg.scale(obj.scale,1.1))
+	                             .color(10,10,10).dull()
+	                             .opacity(.5);
+	    }
       }
 
       // RELAY KEYBOARD EVENTS FROM THE COMPUTER TO THE WEARABLE
