@@ -319,8 +319,7 @@ color *= .5
    let pos = {left: [0,0,0], right: [0,0,0]};
    let drawingHand = 'right';
 
-   let removeLinksTo = i => {
-      let id = cs2.objects[i].id;
+   let removeLinksToID = id => {
       for (let n = 0 ; n < cs2.objects.length ; n++) {
          let obj = cs2.objects[n];
          if (obj.form == 'link')
@@ -350,8 +349,9 @@ color *= .5
 	    break;
 	    case DELETE:
 	    {
-	       removeLinksTo(index[hand]);
+	       let id = cs2.objects[index[hand]].id;
 	       cs2.objects.splice(index[hand], 1);
+	       removeLinksToID(id);
 	       index[hand] = -1;
 	       mode = null;
 	    }
