@@ -4,6 +4,39 @@ import { MatchCurves } from '../render/core/matchCurves3D.js';
 import { virtualCursorOn, virtualCursorIsOn } from '../util/virtualCursor.js';
 
 /*
+   Non alt-escaped keys are used for typing text into objects.
+
+   Alt-escaped commands are via Alt keys as follows:
+
+      Alt-f          enter fake mode -- computer acts like it is the Headset
+      Alt-Backspace  delete all state (reinitialize)
+
+      View adjustment is via Alt-1 through Alt-8
+
+      Alt-1 Alt-2    move view left or right
+      Alt-3 Alt-4    move view down or up
+      Alt-5 Alt-6    move view back or forward
+      Alt-7 Alt-8    spin view left or right
+
+   ** To change: view adjustment should be part of cs2, so it is remembered between sessions.
+
+      Moving through slides in the slide show is via Alt-Arrow keys:
+
+      Alt-ArrowLeft  -- prev slide
+      Alt-ArrowRight -- next slide
+      Alt-ArrowUp    -- beginning of slide deck
+      Alt-ArrowDown  -- end of slide deck
+
+   For reference, these are the codes for all the keys on the keyboard:
+
+      AltLeft AltRight ArrowDown ArrowLeft ArrowRight ArrowUp
+      Backquote Backslash Backspace BracketLeft BracketRight
+      CapsLock Comma ControlLeft ControlRight Digit0...Digit9
+      Enter Equal Escape F1...F12 KeyA...KeyZ MetaLeft MetaRight Minus
+      Period Quote Semicolon Slash ShiftLeft ShiftRight Space Tab
+*/
+
+/*
    We should each select a computer graphics topic
    to build 3D interactive ClearSpace content for:
 
@@ -43,7 +76,6 @@ window.cs2 = {
    objects: [],
    links  : [],
    keyDown: {},
-   isTyping: false,
    input  : { state: 'up' },
 };
 
@@ -70,8 +102,7 @@ export const init = async model => {
    // CHECK WHETHER THIS IS THE COMPUTER CLIENT OR THE WEARABLE CLIENT
 
    window.interactMode = 4;
-   //let isComputer = navigator.userAgent.toLowerCase().includes('33.0.0');
-   let isComputer = !window.isHeadset;
+   let isComputer = ! window.isHeadset;
 
    // SET UP THE VIDEO OF THE PRESENTER THAT WILL BE SEEN ON THE COMPUTER
 
@@ -236,7 +267,7 @@ color *= .5
 	             obj.output = { type: 'value', value: 0 };
 		     break;
                   }
-                  obj.move = [T[0],T[1],T[2]];
+                  obj.move  = [T[0],T[1],T[2]];
                   obj.scale = [T[3],T[3],T[3]*time];
                   obj.color = objectColor;
                }
@@ -257,13 +288,13 @@ color *= .5
 
    let scene = model.add().move (isComputer ? [0,-1,0] : [0,0,0])
                           .scale(isComputer ? [2,2,-1] : 1);
-   let messages = scene.add().move(0,1.5,0).scale(.02);
+   let messages = scene.add().move(0,1.75,0).scale(.02);
    let strokes = scene.add().dull();
    let objects = scene.add();
 
    // HANDLE ADVANCING THROUGH THE SLIDE DECK ON THE COMPUTER
 
-   let bgText, slide, slideIndex = 0;
+   let slide, slideIndex = 0;
 
    let loadSlide = index => {
       if (slide)
@@ -276,8 +307,10 @@ color *= .5
          slide = null;
       slideIndex = index;
    }
-   let loadNextSlide = () => loadSlide((slideIndex + 1) % slides.length);
-   let loadPrevSlide = () => loadSlide((slideIndex + slides.length - 1) % slides.length);
+   let loadFirstSlide = () => loadSlide(0);
+   let loadLastSlide  = () => loadSlide(slides.length - 1);
+   let loadNextSlide  = () => loadSlide((slideIndex + 1) % slides.length);
+   let loadPrevSlide  = () => loadSlide((slideIndex + slides.length - 1) % slides.length);
 
    // ON THE WEARABLE, RESPOND TO A FINGER OR A CONTROLLER MOVING IN 3D
 
@@ -374,7 +407,7 @@ color *= .5
       move(inputEvents.pos(hand), hand);
 
       if (hand == 'right') {
-         let spaceDown = cs2.keyDown[' '];
+         let spaceDown = cs2.keyDown.Space;
          if (  spaceDown && ! penDown) inputEvents.onPress(hand);
          if (  spaceDown &&   penDown) inputEvents.onDrag(hand);
          if (! spaceDown &&   penDown) inputEvents.onRelease(hand);
@@ -439,37 +472,32 @@ color *= .5
 
    // ON THE WEARABLE, RESPOND TO KEYBOARD EVENTS RELAYED FROM THE COMPUTER
 
-   let wearableKeyPress = key => { }
+   let wearableKeyPress = code => { }
 
-   let wearableKeyRelease = key => {
-      if (keyDown.Alt) {
-         let xf = m => transformWorldCoords(m);
-         switch (key) {
-         case 'ArrowLeft' : xf(cg.mTranslate(-.05,0,0)); break;
-         case 'ArrowRight': xf(cg.mTranslate( .05,0,0)); break;
-         case 'ArrowDown' : xf(cg.mTranslate(0,-.05,0)); break;
-         case 'ArrowUp'   : xf(cg.mTranslate(0, .05,0)); break;
-         case '“'         : xf(cg.mTranslate(0,0,-.05)); break;
-         case '‘'         : xf(cg.mTranslate(0,0, .05)); break;
-         case '–'         : xf(cg.mRotateY( .05)); break;
-         case '≠'         : xf(cg.mRotateY(-.05)); break;
-         }
-      }
-      else {
-         let setGesture = g => cs2.input.gesture = g==cs2.input.gesture ? null : g;
-         switch (key) {
-         case 'a': setGesture(ADJUST); break;
-         case 'c': setGesture(COLOR ); break;
-         case 'd': setGesture(DELETE); break;
-         case 'm': setGesture(MOVE  ); break;
-         case 's': setGesture(SCALE ); break;
-         case 'x': setGesture(PITCH ); break;
-         case 'y': setGesture(ROTATE); break;
-         case '-': setGesture(null  ); mode = null; isDirty = true; return;
-         default : return;
-	 }
+   let wearableKeyRelease = code => {
+      let setGesture = g => {
+         cs2.input.gesture = g==cs2.input.gesture ? null : g;
 	 mode = null;
          click(pos.right, 'right');
+      }
+      let xf = m => transformWorldCoords(m);
+      if (cs2.keyDown.AltLeft || cs2.keyDown.AltRight) {
+         switch (code) {
+         case 'Digit1' : xf(cg.mTranslate(-.05,0,0)); break;
+         case 'Digit2' : xf(cg.mTranslate( .05,0,0)); break;
+         case 'Digit3' : xf(cg.mTranslate(0,-.05,0)); break;
+         case 'Digit4' : xf(cg.mTranslate(0, .05,0)); break;
+         case 'Digit5' : xf(cg.mTranslate(0,0,-.05)); break;
+         case 'Digit6' : xf(cg.mTranslate(0,0, .05)); break;
+         case 'Digit7' : xf(cg.mRotateY( .05)); break;
+         case 'Digit8' : xf(cg.mRotateY(-.05)); break;
+         case 'KeyA'   : setGesture(ADJUST); break;
+         case 'KeyC'   : setGesture(COLOR ); break;
+         case 'KeyD'   : setGesture(DELETE); break;
+         case 'KeyM'   : setGesture(MOVE  ); break;
+         case 'KeyR'   : setGesture(ROTATE); break;
+         case 'KeyS'   : setGesture(SCALE ); break;
+	 }
       }
    }
 
@@ -539,28 +567,26 @@ color *= .5
    // RESPOND TO KEY EVENTS ON THE COMPUTER KEYBOARD
 
    window.keydown = e => {
-      cs2.keyDown[e.key] = true;
+      cs2.keyDown[e.code] = true;
       if (fakeXR)
-         wearableKeyPress(e.key);
+         wearableKeyPress(e.code);
       isDirty = true;
    }
    window.keyup = e => {
-      console.log('key:', e.key);
-      if (cs2.keyDown.Alt) {
+      if (cs2.keyDown.AltLeft || cs2.keyDown.AltRight) {
          switch (e.code) {
-         case 'KeyF': fakeXR = ! fakeXR;
-                   break; // Alt-f
-         case 'KeyT': cs2.isTyping = 1 - cs2.isTyping;
-	           break; // Alt-t
-         case 'Backspace': initState();
-	           break; // Alt-Backspace
+         case 'ArrowDown' : loadLastSlide() ; break;
+         case 'ArrowLeft' : loadPrevSlide() ; break;
+         case 'ArrowRight': loadNextSlide() ; break;
+         case 'ArrowUp'   : loadFirstSlide(); break;
+         case 'Backspace' : initState(); break;
+         case 'KeyF'      : fakeXR = ! fakeXR; break;
 	 }
-      }
-      else if (! cs2.isTyping) {
-         switch (e.key) {
-         case 't': isBgText = ! isBgText; break;
-         case 'ArrowRight': loadNextSlide(); break;
-         case 'ArrowLeft' : loadPrevSlide(); break;
+         if (fakeXR) {
+            delete cs2.keyDown[e.code];
+            wearableKeyRelease(e.code);
+            isDirty = true;
+	    return;
          }
       }
       else if (index.right >= 0) {
@@ -568,42 +594,25 @@ color *= .5
 	 if (obj.form == 'textWindow') {
 	    let text = obj.output.text;
 	    let i = obj.output.index;
-	    let key = e.key;
-	    switch (key) {
-	    case 'Enter': key = '\n'; break;
-	    }
-	    switch (key) {
-            case 'Shift':
-	       break;
-            case 'ArrowUp':
-	       i = textUp(text, i);
-	       break;
-            case 'ArrowDown':
-	       i = textDown(text, i);
-	       break;
-            case 'ArrowRight':
-	       i = Math.min(i+1, text.length);
-	       break;
-            case 'ArrowLeft':
-	       i = Math.max(0, i-1);
-	       break;
-	    case 'Backspace':
-	       text = text.slice(0,i-1) + text.slice(i);
-	       i--;
-	       break;
-            default:
-	       text = text.slice(0,i) + key + text.slice(i);
-	       i++;
-	       break;
+	    switch (e.code) {
+            case 'ArrowDown' : i = textDown(text, i); break;
+            case 'ArrowLeft' : i = Math.max(0, i-1); break;
+            case 'ArrowRight': i = Math.min(i+1, text.length); break;
+            case 'ArrowUp'   : i = textUp(text, i); break;
+	    case 'Backspace' : text = text.slice(0,i-1) + text.slice(i--); break;
+	    case 'Enter'     : text = text.slice(0,i) + '\n' + text.slice(i++); break;
+            case 'ShiftLeft' : break;
+            case 'ShiftRight': break;
+            default          : text = text.slice(0,i) + e.key + text.slice(i++); break;
 	    }
 	    obj.output.text = text;
 	    obj.output.index = i;
 	 }
       }
 
-      delete cs2.keyDown[e.key];
+      delete cs2.keyDown[e.code];
       if (fakeXR)
-         wearableKeyRelease(e.key);
+         wearableKeyRelease(e.code);
       isDirty = true;
    }
 
@@ -711,9 +720,6 @@ color *= .5
 	                   : cs2.input.gesture==SCALE  ? 'scale'
 	                   : cs2.input.gesture==ROTATE ? 'rotate'
 			   : '').color(.5,.75,1);
-
-         if (cs2.isTyping)
-            messages.addText('typing mode').move(0,-2,0).scale(.7);
       }
 
       // EVERY ANIMATION FRAME, REBUILD THE USER'S DRAWING FROM THE SCENE STATE
@@ -773,7 +779,8 @@ color *= .5
 
 	    // SHOW TEXT
 
-	    object.addText(padText(text,30,15)).move(-1,1,0).scale(1/15);
+	    //object.addText(padText(text,30,15)).move(-1,1,0).scale(1/15);
+	    object.addText(padText(text,30,15)).move(0,1,0).scale(1/15);
 
 	    // SHOW CURSOR
 
@@ -842,15 +849,15 @@ color *= .5
       // RELAY KEYBOARD EVENTS FROM THE COMPUTER TO THE WEARABLE
 
       if (! isComputer) {
-         for (let key in cs2.keyDown)
-            if (! keyDown[key])
-               wearableKeyPress(key);
-         for (let key in keyDown)
-            if (! cs2.keyDown[key])
-               wearableKeyRelease(key);
+         for (let code in cs2.keyDown)
+            if (! keyDown[code])
+               wearableKeyPress(code);
+         for (let code in keyDown)
+            if (! cs2.keyDown[code])
+               wearableKeyRelease(code);
          keyDown = {};
-         for (let key in cs2.keyDown)
-            keyDown[key] = true;
+         for (let code in cs2.keyDown)
+            keyDown[code] = true;
       }
    });
 
