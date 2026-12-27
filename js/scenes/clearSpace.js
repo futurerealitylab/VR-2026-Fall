@@ -1,66 +1,10 @@
 import * as cg from '../render/core/cg.js';
 import { videoBackground2 } from '../render/core/videoBackground2.js';
 import { MatchCurves } from '../render/core/matchCurves3D.js';
+import { curve } from '../render/core/curve.js';
 import { virtualCursorOn, virtualCursorIsOn } from '../util/virtualCursor.js';
 
-/*
-   Non alt-escaped keys are used for typing text into objects.
-
-   Alt-escaped commands are via Alt keys as follows:
-
-      Alt-f          enter fake mode -- computer acts like it is the Headset
-      Alt-Backspace  delete all state (reinitialize)
-
-      View adjustment is via Alt-1 through Alt-8
-
-      Alt-1 Alt-2    move view left or right
-      Alt-3 Alt-4    move view down or up
-      Alt-5 Alt-6    move view back or forward
-      Alt-7 Alt-8    spin view left or right
-
-   ** To change: view adjustment should be part of cs2, so it is remembered between sessions.
-
-      Moving through slides in the slide show is via Alt-Arrow keys:
-
-      Alt-ArrowLeft  -- prev slide
-      Alt-ArrowRight -- next slide
-      Alt-ArrowUp    -- beginning of slide deck
-      Alt-ArrowDown  -- end of slide deck
-
-   For reference, these are the codes for all the keys on the keyboard:
-
-      AltLeft AltRight ArrowDown ArrowLeft ArrowRight ArrowUp
-      Backquote Backslash Backspace BracketLeft BracketRight
-      CapsLock Comma ControlLeft ControlRight Digit0...Digit9
-      Enter Equal Escape F1...F12 KeyA...KeyZ MetaLeft MetaRight Minus
-      Period Quote Semicolon Slash ShiftLeft ShiftRight Space Tab
-*/
-
-/*
-   We should each select a computer graphics topic
-   to build 3D interactive ClearSpace content for:
-
-KEN	GPU vertex and fragment shaders
-JAMES	Ray tracing, Phong reflectance
-	Shadows, reflection, refraction, fog
-    	Noise and procedural texturing
-	Matrices and linear transformations
-	Polygons: cube/sphere/cylinder/torus
-	Hierarchical models, joint rotation
-	Texture mapping and sampling
-	Paths, spline curves and surfaces
-	Implicit surfaces, skinning+blending
-	Character animation
-EROS	Keyframe animation and storytelling
-KERU	Lesson iteration with an AI agent
-JOSH	Knot theory
-	Mixed reality with SO-101 robot
-	Mixed reality with Chessnut Move to teach sorting
-*/
-
-// THE EIGHT PRINCIPAL COMPASS DIRECTIONS
-
-const _E=1, _NE=2, _N=3, _NW=4, _W=5, _SW=6, _S=7, _SE=8;
+const _E=1, _NE=2, _N=3, _NW=4, _W=5, _SW=6, _S=7, _SE=8; // 8 COMPASS DIRECTIONS
 
 let sequence = 'slidesKen';
 
@@ -70,22 +14,23 @@ virtualCursorOn(canvas);
 
 const MOVE=_E, LINK=_NE, SCALE=_N, ADJUST=_NW, ROTATE=_W, DELETE=_SW, COLOR=_S;
 
-let initState = () =>
-window.cs2 = {
-   strokes: [],
-   objects: [],
-   links  : [],
-   keyDown: {},
-   input  : { state: 'up' },
-};
+// INITIAL SHARED STATE BETWEEN COMPUTER AND HEADSEt CLIENTS
+
+let initState = () => {
+   window.cs = {
+      strokes   : [],
+      objects   : [],
+      action    : null,
+      selected  : -1,
+      offset    : [0,0,0],
+   };
+}
 
 initState();
 
 export const init = async model => {
 
-   let showStrokes = true;
-
-   // LOAD THE PRESENTER'S SLIDE DECK DESCRIPTION FILE.
+   // LOAD THE PRESENTER'S SLIDE DECK DESCRIPTION FILE
 
    let slidesList, slides = [''];
    async function loadTextFile(fileName) {
@@ -98,94 +43,36 @@ export const init = async model => {
      }
    }
    loadTextFile(sequence);
-
-   // CHECK WHETHER THIS IS THE COMPUTER CLIENT OR THE WEARABLE CLIENT
-
    window.interactMode = 4;
-   let isComputer = ! window.isHeadset;
 
    // SET UP THE VIDEO OF THE PRESENTER THAT WILL BE SEEN ON THE COMPUTER
 
    let background;     // background OBJECTS APPEAR BEHIND THE PRESENTER
-   if (isComputer) {   // VIDEO WHEN IN FRONT OF A WHITE WALL OR WHITEBOARD.
+   if (! isHeadset) {   // VIDEO WHEN IN FRONT OF A WHITE WALL OR WHITEBOARD.
       background = await videoBackground2(model);
       header.hidden = true;
       window.isBackFace = true;
    }
 
-   let isDirty = false, ST = null, mode = null, timer, penDown, isBgText;
+   let isDirty = false, ST = null, timer, penDown, isBgText;
    let fakeXR = false, isPenDown = false;
+
+   // THIS IS EXAMPLE SHADER CODE, TO GET US STARTED
 
    let shaderCode = `\
 color *= .5
   + noise(2.*vAPos -
   uTime*vec3(0.,_[0],.4));`;
 
-   // DEFINE SOME USEFUL SKETCH SHAPES
-
-   let curve = {};
-
-   curve.NPNNPNPP = [ [-1,1,0],[-1,-1,0],[1,-1,0],[1,1,0] ];
-
-   curve.squareNNCW  = [ [-1,-1,0],[-1, 1,0],[ 1, 1,0],[ 1,-1,0],[-1,-1,0] ];
-   curve.squareNNCCW = [ [-1,-1,0],[ 1,-1,0],[ 1, 1,0],[-1, 1,0],[-1,-1,0] ];
-
-   curve.squareNPCW  = [ [-1, 1,0],[ 1, 1,0],[ 1,-1,0],[-1,-1,0],[-1, 1,0] ];
-   curve.squareNPCCW = [ [-1, 1,0],[-1,-1,0],[ 1,-1,0],[ 1, 1,0],[-1, 1,0] ];
-
-   curve.squarePPCW  = [ [ 1, 1,0],[ 1,-1,0],[-1,-1,0],[-1, 1,0],[ 1, 1,0] ];
-   curve.squarePPCCW = [ [ 1, 1,0],[-1, 1,0],[-1,-1,0],[ 1,-1,0],[ 1, 1,0] ];
-
-   curve.squarePNCW  = [ [ 1,-1,0],[-1,-1,0],[-1, 1,0],[ 1, 1,0],[ 1,-1,0] ];
-   curve.squarePNCCW = [ [ 1,-1,0],[ 1, 1,0],[-1, 1,0],[-1,-1,0],[ 1,-1,0] ];
-
-   curve.line0N0P = [ [ 0,-1,0],[ 0, 1,0] ];
-   curve.line0P0N = [ [ 0, 1,0],[ 0,-1,0] ];
-   curve.lineN0P0 = [ [-1, 0,0],[ 1, 0,0] ];
-   curve.lineP0N0 = [ [ 1, 0,0],[-1, 0,0] ];
-
-   curve.circle0NCW  = [];
-   curve.circle0NCCW = [];
-   curve.circle0PCW  = [];
-   curve.circle0PCCW = [];
-   curve.circleN0CW  = [];
-   curve.circleN0CCW = [];
-   curve.circleP0CW  = [];
-   curve.circleP0CCW = [];
-
-   for (let n = 0 ; n <= 30 ; n++) {
-      let theta = 2 * Math.PI * n / 30, c = Math.cos(theta), s = Math.sin(theta);
-
-      curve.circle0NCW .push([-s,-c, 0]);
-      curve.circle0NCCW.push([ s,-c, 0]);
-      curve.circle0PCW .push([ s, c, 0]);
-      curve.circle0PCCW.push([-s, c, 0]);
-
-      curve.circleN0CW .push([-c, s, 0]);
-      curve.circleN0CCW.push([-c,-s, 0]);
-      curve.circleP0CW .push([ c,-s, 0]);
-      curve.circleP0CCW.push([ c, s, 0]);
-   }
-
-   curve.arcE = [];
-   curve.arcN = [];
-   curve.arcW = [];
-   curve.arcS = [];
-   for (let n = 0 ; n <= 30 ; n++) {
-      let t = n / 30;
-      curve.arcE.push([2*t-1, t*(1-t), 0]);
-      curve.arcN.push([t*(1-t), 2*t-1, 0]);
-      curve.arcW.push([1-2*t, t*(t-1), 0]);
-      curve.arcS.push([t*(t-1), 1-2*t, 0]);
-   }
+   // CREATE THE VISIBLE PATH OF A LINK BETWEEN TWO OBJECTS
 
    let createLinkPath = link => {
       let path = [];
       let i = findObjectIndexFromID(link.A);
       let j = findObjectIndexFromID(link.B);
       if (i >= 0 && j >= 0 && i != j) {
-         let objA = cs2.objects[i], sA = objA.scale[0];
-         let objB = cs2.objects[j], sB = objB.scale[0];
+         let objA = cs.objects[i], sA = objA.scale[0];
+         let objB = cs.objects[j], sB = objB.scale[0];
          let A = objA.move;
          let B = objB.move;
 	 let U = cg.normalize(cg.subtract(B, A));
@@ -211,7 +98,6 @@ color *= .5
       slider    : curve.line0N0P,
       sphere    : curve.circle0PCW,
       torusZ    : curve.circleP0CW,
-      tubeY     : curve.NPNNPNPP,
       tubeZ     : curve.circle0NCW,
       linkE     : curve.arcE,
       linkW     : curve.arcW,
@@ -234,7 +120,7 @@ color *= .5
 	          form = 'link';
 	          break;
 	       }
-	       cs2.objects.push({
+	       cs.objects.push({
 	          form: form,
 		  id: nextId++,
 		  yaw: 0,
@@ -242,21 +128,21 @@ color *= .5
 		  value: 0
 	       });
             }
-            let obj = cs2.objects[cs2.objects.length-1];
-	    index[drawingHand] = cs2.objects.length-1;
+            let obj = cs.objects[cs.objects.length-1];
+	    cs.selected = cs.objects.length-1;
             if (time < 1) {
 	       if (form == 'link') {
-		  let stroke = cs2.strokes[0];
+		  let stroke = cs.strokes[0];
 		  if (stroke && stroke.length >= 2) {
 		     let pointA = stroke[0];
 		     let pointB = stroke[stroke.length-1];
 		     let i = findObjectAtPoint(pointA);
 		     let j = findObjectAtPoint(pointB);
-		     if (i >= 0) obj.A = cs2.objects[i].id;
-		     if (j >= 0) obj.B = cs2.objects[j].id;
+		     if (i >= 0) obj.A = cs.objects[i].id;
+		     if (j >= 0) obj.B = cs.objects[j].id;
 		     obj.move = [0,0,0];
 		     obj.scale = [1,1,1];
-                     cs2.strokes.length = 0;
+                     cs.strokes.length = 0;
                   }
                }
 	       else {
@@ -278,7 +164,7 @@ color *= .5
 	       obj.isFinishedMorphing = true;
 	       if (form != 'link')
                   obj.scale = [T[3],T[3],T[3]];
-               cs2.strokes.length = 0;
+               cs.strokes.length = 0;
 	       morphTime = 0;
 	       isDirty = true;
 	    }
@@ -287,11 +173,10 @@ color *= .5
 
    // CREATE THE SCENE'S ROOT OBJECT AND TOP LEVEL SUB-OBJECTS
 
-   let scene = model.add().move (isComputer ? [0,-1,0] : [0,0,0])
-                          .scale(isComputer ? [2,2,-1] : 1);
-   let messages = scene.add().move(0,1.75,0).scale(.02);
-   let strokes = scene.add().dull();
-   let objects = scene.add();
+   let scene    = model.add();
+   let messages = scene.add().move(0,1,0).scale(.02);
+   let strokes  = scene.add().dull();
+   let objects  = scene.add();
 
    // HANDLE ADVANCING THROUGH THE SLIDE DECK ON THE COMPUTER
 
@@ -313,216 +198,132 @@ color *= .5
    let loadNextSlide  = () => loadSlide((slideIndex + 1) % slides.length);
    let loadPrevSlide  = () => loadSlide((slideIndex + slides.length - 1) % slides.length);
 
-   // ON THE WEARABLE, RESPOND TO A FINGER OR A CONTROLLER MOVING IN 3D
+   // ON THE HEADSET, RESPOND TO A FINGER OR A CONTROLLER MOVING IN 3D
 
-   let index = {left: -1, right: -1};
    let pos = {left: [0,0,0], right: [0,0,0]};
    let drawingHand = 'right';
 
    let removeLinksToID = id => {
-      for (let n = 0 ; n < cs2.objects.length ; n++) {
-         let obj = cs2.objects[n];
+      for (let n = 0 ; n < cs.objects.length ; n++) {
+         let obj = cs.objects[n];
          if (obj.form == 'link')
             if (obj.A == id || obj.B == id)
-	       cs2.objects.splice(n--, 1);
+	       cs.objects.splice(n--, 1);
       }
    }
 
-   let move = (p, hand) => {
-      if (mode == 'modify' && index[hand] >= 0) {
-	 switch (cs2.input.gesture) {
+   let prevFinger = [0,0,0];
+
+   let move = () => {
+      if (! finger)
+         return;
+      if (cs.action == null) {
+         let n = findObjectAtPoint(finger);
+	 if (n >= 0)
+            cs.selected = n;
+      }
+      if (cs.action == 'down')
+         drag();
+      if (cs.selected >= 0) {
+	 let motion = cg.subtract(finger, prevFinger);
+	 switch (cs.action) {
 	    case ADJUST:
 	    {
-	       let obj = cs2.objects[index[hand]];
-	       let dy = (p[1] - pos[hand][1]) / obj.scale[1];
+	       let obj = cs.objects[cs.selected];
+	       let dy = motion[1] / obj.scale[1];
 	       obj.output.value = Math.max(-1, Math.min(1, obj.output.value + dy));
 	    }
 	    break;
 	    case COLOR:
 	    {
-	       let obj = cs2.objects[index[hand]];
-	       let d = cg.subtract(p, pos[hand]);
+	       let obj = cs.objects[cs.selected];
 	       let clip = i => Math.max(0, Math.min(1, objectColor[i]));
-	       objectColor = cg.add([clip(0),clip(1),clip(2)], cg.scale(d,4));
+	       objectColor = cg.add([clip(0),clip(1),clip(2)], cg.scale(motion,4));
 	       obj.color = objectColor.slice();
 	    }
 	    break;
 	    case DELETE:
 	    {
-	       let id = cs2.objects[index[hand]].id;
-	       cs2.objects.splice(index[hand], 1);
+	       let id = cs.objects[cs.selected].id;
+	       cs.objects.splice(cs.selected, 1);
 	       removeLinksToID(id);
-	       index[hand] = -1;
-	       mode = null;
+	       cs.selected = -1;
+	       cs.action = null;
 	    }
 	    break;
 	    case MOVE:
 	    {
-	       let motion = cg.subtract(p, pos[hand]);
-	       let obj = cs2.objects[index[hand]];
+	       let obj = cs.objects[cs.selected];
 	       obj.move = cg.add(obj.move, motion);
             }
 	    break;
 	    case SCALE:
 	    {
-	       let dy = p[1] - pos[hand][1];
-	       let obj = cs2.objects[index[hand]];
-	       obj.scale = cg.scale(obj.scale, 1 + 2 * dy);
+	       let obj = cs.objects[cs.selected];
+	       obj.scale = cg.scale(obj.scale, 1 + 2 * motion[1]);
 	    }
 	    break;
 	    case ROTATE:
 	    {
-	       let dx = p[0] - pos[hand][0];
-	       let dy = p[1] - pos[hand][1];
-	       let obj = cs2.objects[index[hand]];
-	       obj.yaw   += 4 * dx;
-	       obj.pitch -= 4 * dy;
+	       let obj = cs.objects[cs.selected];
+	       obj.yaw   += 4 * motion[0];
+	       obj.pitch -= 4 * motion[1];
             }
 	    break;
 	 }
 	 isDirty = true;
       }
-      pos[hand] = p.slice();
+      prevFinger = finger.slice();
    }
-   let press = p => {
-      if (! p) return;
 
-      mode = 'draw';
-      cs2.strokes.length = 0;
-      cs2.strokes.push([p]);
+   let press = () => {
+      cs.action = 'down';
+      cs.strokes.length = 0;
+      cs.strokes.push([finger]);
       morphTime = 0;
       isDirty = true;
    }
-   let drag = p => {
-      if (! p) return;
-
-      cs2.strokes[cs2.strokes.length-1].push(p);
+   let drag = () => {
+      cs.strokes[cs.strokes.length-1].push(finger);
       isDirty = true;
    }
-   let release = (p, hand) => {
-      if (! p) return;
-
-      if (mode == 'modify') {
-         mode = null;
-	 return;
+   let release = () => {
+      if (cs.strokes[0].length < 10)
+         cs.action = null;
+      else {
+         ST = matchCurves.recognize(cs.strokes);
+         cs.action = 'morph';
+         timer = 0;
       }
-      if (cs2.strokes[0].length < 10) {
-         click(p, hand);
-	 return;
-      }
-      ST = matchCurves.recognize(cs2.strokes);
-      mode = 'morph';
-      timer = 0;
-      drawingHand = hand;
-   }
-
-   inputEvents.onMove = hand => {
-      if (isComputer) return;
-      move(inputEvents.pos(hand), hand);
-
-      if (hand == 'right') {
-         let spaceDown = cs2.keyDown.Space;
-         if (  spaceDown && ! penDown) inputEvents.onPress(hand);
-         if (  spaceDown &&   penDown) inputEvents.onDrag(hand);
-         if (! spaceDown &&   penDown) inputEvents.onRelease(hand);
-         penDown = spaceDown;
-      }
-   }
-
-   inputEvents.onPress = hand => {
-      if (isComputer || mode == 'modify') return;
-      press(inputEvents.pos(hand));
-   }
-   inputEvents.onDrag = hand => {
-      if (isComputer || mode == 'modify') return;
-      drag(inputEvents.pos(hand));
-   }
-   inputEvents.onRelease = hand => {
-      if (isComputer) return;
-      release(hand);
+      isDirty = true;
    }
 
    let findObjectAtPoint = pos => {
-      for (let n = 0 ; n < objects.nChildren() ; n++) {
-         let object = objects.child(n);
-	 let m = cg.mInverse(object.getMatrix());
-	 let p = cg.mTransform(m, pos);
-	 if (p[0]*p[0] < 1 && p[1]*p[1] < 1 && p[2]*p[2] < 1)
-	    return n;
-      }
+      for (let n = 0 ; n < cs.objects.length ; n++)
+         if (cs.objects[n].form != 'link') {
+            let object = objects.child(n);
+	    if (object) {
+	       let m = cg.mInverse(object.getMatrix());
+	       let p = cg.mTransform(m, pos);
+	       if (p[0]*p[0] < 1 && p[1]*p[1] < 1 && p[2]*p[2] < 1)
+	          return n;
+            }
+         }
       return -1;
    }
 
    let findObjectIndexFromID = id => {
-      for (let n = 0 ; n < cs2.objects.length ; n++)
-         if (cs2.objects[n].id == id)
+      for (let n = 0 ; n < cs.objects.length ; n++)
+         if (cs.objects[n].id == id)
 	    return n;
    }
 
-   let click = (p, hand) => {
-      if (isComputer && !fakeXR) return;
-
-      if (mode == 'modify') {
-         mode = null;
-	 return;
-      }
-
-      index[hand] = -1;
-      let ipos = p;
-      for (let n = 0 ; n < objects.nChildren() ; n++) {
-         let object = objects.child(n);
-	 let m = cg.mInverse(object.getMatrix());
-	 let p = cg.mTransform(m, ipos);
-	 if (p[0]*p[0] < 1 && p[1]*p[1] < 1 && p[2]*p[2] < 1) {
-	    mode = 'modify';
-	    index[hand] = n;
-	    pos[hand] = ipos.slice();
-            cs2.strokes.length = 0;
-	    return;
-         }
-      }
-      mode = null;
-   }
-
-   // ON THE WEARABLE, RESPOND TO KEYBOARD EVENTS RELAYED FROM THE COMPUTER
-
-   let wearableKeyPress = code => { }
-
-   let wearableKeyRelease = code => {
-      let setGesture = g => {
-         cs2.input.gesture = g==cs2.input.gesture ? null : g;
-	 mode = null;
-         click(pos.right, 'right');
-      }
-      let xf = m => transformWorldCoords(m);
-      if (cs2.keyDown.AltLeft || cs2.keyDown.AltRight) {
-         switch (code) {
-         case 'Digit1' : xf(cg.mTranslate(-.05,0,0)); break;
-         case 'Digit2' : xf(cg.mTranslate( .05,0,0)); break;
-         case 'Digit3' : xf(cg.mTranslate(0,-.05,0)); break;
-         case 'Digit4' : xf(cg.mTranslate(0, .05,0)); break;
-         case 'Digit5' : xf(cg.mTranslate(0,0,-.05)); break;
-         case 'Digit6' : xf(cg.mTranslate(0,0, .05)); break;
-         case 'Digit7' : xf(cg.mRotateY( .05)); break;
-         case 'Digit8' : xf(cg.mRotateY(-.05)); break;
-         case 'KeyA'   : setGesture(ADJUST); break;
-         case 'KeyC'   : setGesture(COLOR ); break;
-         case 'KeyD'   : setGesture(DELETE); break;
-         case 'KeyM'   : setGesture(MOVE  ); break;
-         case 'KeyR'   : setGesture(ROTATE); break;
-         case 'KeyS'   : setGesture(SCALE ); break;
-	 }
-      }
-   }
-
-   // THE COMPUTER CLIENT SENDS MOUSE EVENTS TO THE WEARABLE.
-   //
    // MOUSE DRAG ON THE TRACKPAD SETS ONE OF 9 GESTURE TYPES BY
    // A CLICK (gt=0) OR A STROKE IN E,NE,N,NW,W,SW,S,SE (gt=1-8).
 
    let parseGesture = (dx,dy) => {
       if (dx*dx + dy*dy < 10*10)
-         return 0;
+         return null;
       return 1 + (4 * (13/8 + Math.atan2(dx,dy)/Math.PI) >> 0) % 8;
    }
    let mx, my;
@@ -537,78 +338,73 @@ color *= .5
          -1.6 * (e.clientY - sh/2) / sw + 1.29, 0 ];
 
    window.mousedown = e => {
-      if (fakeXR) {
-         press(toScreen(e));
-	 isPenDown = true;
-         return;
-      }
-
-      cs2.input = {
-         state : 'press',
-         button: e.button,
-      };
       mx = virtualCursorIsOn(canvas) ? canvas.vc.x : e.clientX;
       my = virtualCursorIsOn(canvas) ? canvas.vc.y : e.clientY;
-      isDirty = true;
    }
    window.mousemove = e => {
-      if (fakeXR) {
-         if (isPenDown)
-            drag(toScreen(e));
-         else
-            move(toScreen(e), 'right');
-         return;
-      }
+      if (fakeXR)
+         finger = toScreen(e);
    }
    window.mouseup = e => {
-      if (fakeXR) {
-	 release(toScreen(e), 'right');
-	 isPenDown = false;
-         return;
-      }
-
+      if (fakeXR)
+         finger = toScreen(e);
       let dx = (virtualCursorIsOn(canvas) ? canvas.vc.x : e.clientX) - mx;
       let dy = (virtualCursorIsOn(canvas) ? canvas.vc.y : e.clientY) - my;
-      cs2.input = {
-         state  : 'release',
-         button : e.button,
-	 gesture: parseGesture(dx, dy),
-      };
+      cs.action = parseGesture(dx, dy);
       isDirty = true;
    }
    document.addEventListener('contextmenu', e => e.preventDefault());
 
    // RESPOND TO KEY EVENTS ON THE COMPUTER KEYBOARD
 
+   let keyDown = {};
+
    window.keydown = e => {
-      cs2.keyDown[e.code] = true;
-      if (fakeXR)
-         wearableKeyPress(e.code);
-      isDirty = true;
+      keyDown[e.code] = true;
+      if (keyDown.AltLeft || keyDown.AltRight) {
+         switch (e.code) {
+	 case 'Space':
+	    if (cs.action != 'down')
+	       press();
+	    break;
+	 }
+      }
    }
    window.keyup = e => {
-      if (cs2.keyDown.AltLeft || cs2.keyDown.AltRight) {
+      keyDown[e.code] = false;
+      let setAction = action => cs.action = action == cs.action ? null : action;
+      let xf = m => cs.viewMatrix = cg.mMultiply(cs.viewMatrix, m);
+      if (keyDown.AltLeft || keyDown.AltRight) {
          switch (e.code) {
          case 'ArrowDown' : loadLastSlide() ; break;
          case 'ArrowLeft' : loadPrevSlide() ; break;
          case 'ArrowRight': loadNextSlide() ; break;
          case 'ArrowUp'   : loadFirstSlide(); break;
          case 'Backspace' : initState(); break;
+         case 'Digit1'    : cs.offset[0] -= .05; break;
+         case 'Digit2'    : cs.offset[0] += .05; break;
+         case 'Digit3'    : cs.offset[1] -= .05; break;
+         case 'Digit4'    : cs.offset[1] += .05; break;
+         case 'Digit5'    : cs.offset[2] -= .05; break;
+         case 'Digit6'    : cs.offset[2] += .05; break;
+         case 'KeyA'      : setAction(ADJUST); break;
+         case 'KeyC'      : setAction(COLOR ); break;
+         case 'KeyD'      : setAction(DELETE); break;
          case 'KeyF'      : fakeXR = ! fakeXR; break;
+         case 'KeyM'      : setAction(MOVE  ); break;
+         case 'KeyR'      : setAction(ROTATE); break;
+         case 'KeyS'      : setAction(SCALE ); break;
+	 case 'Space'     : release(); break;
 	 }
-         if (fakeXR) {
-            delete cs2.keyDown[e.code];
-            wearableKeyRelease(e.code);
-            isDirty = true;
-	    return;
-         }
       }
-      else if (index.right >= 0) {
-         let obj = cs2.objects[index.right];
+      else if (cs.selected >= 0) {
+         let obj = cs.objects[cs.selected];
 	 if (obj.form == 'textWindow') {
 	    let text = obj.output.text;
 	    let i = obj.output.index;
 	    switch (e.code) {
+            case 'AltLeft'   : break;
+            case 'AltRight'  : break;
             case 'ArrowDown' : i = textDown(text, i); break;
             case 'ArrowLeft' : i = Math.max(0, i-1); break;
             case 'ArrowRight': i = Math.min(i+1, text.length); break;
@@ -623,10 +419,6 @@ color *= .5
 	    obj.output.index = i;
 	 }
       }
-
-      delete cs2.keyDown[e.code];
-      if (fakeXR)
-         wearableKeyRelease(e.code);
       isDirty = true;
    }
 
@@ -647,13 +439,26 @@ color *= .5
       return k + Math.min(i-j, l-k);
    }
 
-   // PARSE A SIMPLE GESTURE: CLICK => 0, AND STROKE IN A COMPASS DIRECTION => 1...8
+   let isFinger = false, finger = [0,0,0];
 
    model.animate(() => {
 
-      if (isComputer) {
+      // IF THIS IS THE COMPUTER CLIENT:
 
-         // ON THE COMPUTER SHOW THE CURRENT LECTURE SLIDE IN THE BACKGROUND
+      if (! isHeadset) {
+
+         // GET USER'S FINGER POSITION FROM HEADSET
+
+         if (isFinger = clients.length > 1) {
+            let headsetID = clients[clients[0] == clientID ? 1 : 0];
+	    let f = clientState.finger(headsetID,'right',1);
+	    if (cg.distance(f, finger) > .001)
+	       finger = f;
+         }
+
+	 move();
+
+         // SHOW THE CURRENT LECTURE SLIDE IN THE BACKGROUND
 
          if (slidesList && slides.length == 1) {
 	    let slideNames = slidesList.split('\n');
@@ -661,129 +466,104 @@ color *= .5
 	       if (slideNames[i])
 	          slides.push(slideNames[i]);
 	 }
-
          if (slide && ! slide.isPlaced && slide.txtrSize) {
             slide.identity()
 	         .move(0, 2, -2)
 	         .scale(2 * slide.txtrSize[0] / slide.txtrSize[1], 2, 1);
             slide.isPlaced = true;
          }
-      }
 
-      // WHEN A DRAWING IS FINISHED, IT MORPHS INTO ITS TARGET SHAPE
+         // WHEN A DRAWING IS FINISHED, IT MORPHS INTO ITS TARGET SHAPE
 
-      if (ST && mode == 'morph') {
-         let prevTimer = timer;
-         timer += 1.8 * model.deltaTime;
-         if (timer < 1)                           // MORPH AFTER RECOGNIZING
-            cs2.strokes = matchCurves.mix(ST[0], ST[1], cg.ease(timer));
-         else {                                   // ANIMATE AFTER MORPHING
-            let glyph = matchCurves.glyph(ST[2]);
-            if (glyph.code) {
-	       if (prevTimer < 1)
-	          timer = 1;
-               glyph.code(timer - 1, ST[3]);
+         if (ST && cs.action == 'morph') {
+            let prevTimer = timer;
+            timer += 1.8 * model.deltaTime;
+            if (timer < 1)                           // MORPH AFTER RECOGNIZING
+               cs.strokes = matchCurves.mix(ST[0], ST[1], cg.ease(timer));
+            else {                                   // ANIMATE AFTER MORPHING
+               let glyph = matchCurves.glyph(ST[2]);
+               if (glyph.code) {
+	          if (prevTimer < 1)
+	             timer = 1;
+                  glyph.code(timer - 1, ST[3]);
+               }
+	       if (timer >= 2)
+	          cs.action = null;
             }
-	    if (timer >= 2)
-	       mode = null;
+	    isDirty = true;
          }
-	 isDirty = true;
+
+         // FOLLOW ALL ACTIVE LINKS AND ACT ON THEM
+
+         for (let n = 0 ; n < cs.objects.length ; n++)
+            cs.objects[n].input = [];
+         for (let n = 0 ; n < cs.objects.length ; n++) {
+            let obj = cs.objects[n];
+	    if (obj.form == 'link') {
+               let i = findObjectIndexFromID(obj.A);
+               let j = findObjectIndexFromID(obj.B);
+	       if (i >= 0 && j >= 0) {
+	          let objA = cs.objects[i];
+	          let objB = cs.objects[j];
+	          if (objA.output) {
+	             objB.input.push(objA.output);
+		     isDirty = true;
+                  }
+               }
+	    }
+         }
+
+         // IF LOCAL STATE CHANGES, FORCE SYNCHRONIZATION WITH HEADSET
+
+         if (isDirty) {
+            server.broadcastGlobal('cs');
+	    isDirty = false;
+         }
+
+         // ENSURE SCENE STATE BETWEEN COMPUTER AND HEADSET REMAINS SYNCHRONIZED
+
+         cs = server.synchronize('cs');
       }
 
-      // LOCAL STATE CHANGES TO COMPUTER OR WEARABLE FORCE ACTIVE SYNCHRONIZATION
+      // ON THE HEADSET DISPLAY ANY HELPFUL MESSAGES FOR THE PRESENTER
 
-      if (isDirty) {
-         server.broadcastGlobal('cs2');
-	 isDirty = false;
-      }
-
-      // ENSURE THAT SCENE STATE BETWEEN COMPUTER AND WEARABLE IS ALWAYS SYNCHRONIZED
-
-      cs2 = server.synchronize('cs2');
-
-      if (! isComputer) {
-
-         // THE WEARABLE RESPONDS TO COMPUTER MOUSE EVENTS
-
-         switch (cs2.input.state) {
-	 case 'press':
-	    cs2.input.state = 'down';
-	    isDirty = true;
-	    break;
-	 case 'release':
-	    cs2.input.state = 'up';
-	    isDirty = true;
-	    break;
-	 }
-      }
-
-      if (! isComputer || fakeXR) {
-
-         // THE WEARABLE DISPLAYS ANY HELPFUL MESSAGES FOR THE PRESENTER
-
+      if (isHeadset || fakeXR) {
          while (messages.nChildren() > 0)
             messages.remove(0);
-
          messages.addText('PRESENTER VIEW').move(0,2,0);
-
-         if (mode == 'modify')
-            messages.addText(cs2.input.gesture==ADJUST ? 'adjust'
-	                   : cs2.input.gesture==COLOR  ? 'color'
-	                   : cs2.input.gesture==DELETE ? 'delete'
-	                   : cs2.input.gesture==MOVE   ? 'move'
-	                   : cs2.input.gesture==SCALE  ? 'scale'
-	                   : cs2.input.gesture==ROTATE ? 'rotate'
-			   : '').color(.5,.75,1);
+         messages.addText(cs.action == ADJUST ? 'adjust'
+	                : cs.action == COLOR  ? 'color'
+	                : cs.action == DELETE ? 'delete'
+	                : cs.action == MOVE   ? 'move'
+	                : cs.action == SCALE  ? 'scale'
+	                : cs.action == ROTATE ? 'rotate'
+	                : cs.action == 'down' ? 'down'
+	                : '').color(.5,.75,1);
       }
+
+      if (! isHeadset)
+         scene.identity().scale(6,6,-1).move(cs.offset);
 
       // EVERY ANIMATION FRAME, REBUILD THE USER'S DRAWING FROM THE SCENE STATE
 
-      if (cs2.strokes.length > 0 && cs2.strokes[0].length == 1)
-         showStrokes = true;
-
       while (strokes.nChildren() > 0)
          strokes.remove(0);
-      if (showStrokes) {
-         let isCharcoal = ! isComputer;
-         for (let n = 0 ; n < cs2.strokes.length ; n++)
-	    if (cs2.strokes[n].length >= 2) {
-               let stroke = strokes.add(clay.ribbonForm(cs2.strokes[n],
-	                           (isCharcoal ? .016 : .006) * (1-morphTime), 'stroke'+n))
-		                   .color(isCharcoal ? objectColor : [0,0,0]);
-               if (isCharcoal)
-	          stroke.flag('uShimmer');
-            }
-      }
-
-      // FOLLOW AND ACT ON ALL ACTIVE LINKS
-
-      for (let n = 0 ; n < cs2.objects.length ; n++)
-         cs2.objects[n].input = [];
-      for (let n = 0 ; n < cs2.objects.length ; n++) {
-         let obj = cs2.objects[n];
-	 switch (obj.form) {
-	 case 'link':
-            let i = findObjectIndexFromID(obj.A);
-            let j = findObjectIndexFromID(obj.B);
-	    if (i >= 0 && j >= 0) {
-	       let objA = cs2.objects[i];
-	       let objB = cs2.objects[j];
-	       if (objA.output)
-	          objB.input.push(objA.output);
-            }
-            break;
-	 case 'default':
-            break;
-	 }
-      }
+      let isCharcoal = ! isHeadset && ! fakeXR;
+      for (let n = 0 ; n < cs.strokes.length ; n++)
+         if (cs.strokes[n].length >= 2) {
+            let stroke = strokes.add(clay.ribbonForm(cs.strokes[n],
+	                        (isCharcoal ? .016 : .006) * (1-morphTime), 'stroke'+n))
+		                .color(isCharcoal ? objectColor : [0,0,0]);
+            if (isCharcoal)
+	       stroke.flag('uCharcoal');
+         }
 
       // DISPLAY ALL OBJECTS, REBUILDING FROM THE SCENE STATE
 
       while(objects.nChildren() > 0)
          objects.remove(0);
-
-      for (let n = 0 ; n < cs2.objects.length ; n++) {
-         let obj = cs2.objects[n];
+      for (let n = 0 ; n < cs.objects.length ; n++) {
+         let obj = cs.objects[n];
 	 let object = objects.add();
 	 switch (obj.form) {
 	 case 'textWindow':
@@ -817,16 +597,20 @@ color *= .5
             break;
 	 case 'link':
             let path = createLinkPath(obj);
-	    if (path.length > 0) {
-               object.add(clay.ribbonForm(path, .005, 'link'+n)).color(0,0,0).dull();
+	    if (path.length >= 2) {
+               object.color(0,0,0).dull();
+               object.add(clay.ribbonForm(path, .005, 'link'+n));
 	       let A = path[path.length-2];
 	       let B = path[path.length-1];
-	       let D = cg.scale(cg.normalize(cg.subtract(B,A)),.03);
+	       let D = cg.normalize(cg.subtract(B,A));
+	       let C = cg.normalize(cg.cross([0,0,1],D));
+	       D = cg.scale(D,.03);
+	       C = cg.scale(C,.02);
 	       B = cg.subtract(B,cg.scale(D,.7));
 	       let vertexData = [
-	          [B[0]+D[0]   ,B[1]+D[1]   ,B[2]+D[2], 0,0,1, 0,0],
-	          [B[0]+D[1]*.6,B[1]-D[0]*.6,B[2]+D[2], 0,0,1, 0,0],
-	          [B[0]-D[1]*.6,B[1]+D[0]*.6,B[2]+D[2], 0,0,1, 0,0],
+	          [B[0]-C[0],B[1]-C[1],B[2]-C[2], 0,0,1, 0,0],
+	          [B[0]+D[0],B[1]+D[1],B[2]+D[2], 0,0,1, 0,0],
+	          [B[0]+C[0],B[1]+C[1],B[2]+C[2], 0,0,1, 0,0],
 	       ];
                clay.defineMesh('arrowHead'+n, clay.trianglesMesh(vertexData));
 	       object.add('arrowHead'+n);
@@ -859,43 +643,32 @@ color *= .5
 	       .color(obj.color);
       }
 
-      // IF THERE IS A SELECTED OBJECT, HIGHLIGHT IT FOR PRESENTER
+      // IF THERE IS A SELECTED OBJECT, HIGHLIGHT IT FOR THE PRESENTER
 
-      if (! isComputer || fakeXR) {
-         for (let hand in index)
-            if (index[hand] >= 0) {
-	       let obj = cs2.objects[index[hand]];
-	       if (obj.form != 'link')
-	          objects.add('cube').move(obj.move)
-	                             .turnY(obj.yaw)
-	                             .turnX(obj.pitch)
-	                             .scale(cg.scale(obj.scale,1.1))
-	                             .color(10,10,10).dull()
-	                             .opacity(.5);
-	    }
-      }
-
-      // RELAY KEYBOARD EVENTS FROM THE COMPUTER TO THE WEARABLE
-
-      if (! isComputer) {
-         for (let code in cs2.keyDown)
-            if (! keyDown[code])
-               wearableKeyPress(code);
-         for (let code in keyDown)
-            if (! cs2.keyDown[code])
-               wearableKeyRelease(code);
-         keyDown = {};
-         for (let code in cs2.keyDown)
-            keyDown[code] = true;
+      if (isHeadset || fakeXR) {
+         if (cs.selected >= 0) {
+	    let obj = cs.objects[cs.selected];
+	    if (obj.form != 'link')
+	       objects.add('cube').move(obj.move)
+	                          .turnY(obj.yaw)
+	                          .turnX(obj.pitch)
+	                          .scale(cg.scale(obj.scale,1.1))
+	                          .color(10,10,10).dull()
+	                          .opacity(.5);
+	 }
       }
    });
-
-   let keyDown = {};
 
    // TRANSFORM THE VIRTUAL WORLD COORDINATES
 
    let transformWorldCoords = m => { 
       worldCoords = cg.mMultiply(worldCoords, m);
+      clay.root().setMatrix(worldCoords); 
+      clay.inverseRootMatrix = cg.mInverse(worldCoords);
+   }
+
+   let setWorldCoords = m => { 
+      worldCoords = m.slice();
       clay.root().setMatrix(worldCoords); 
       clay.inverseRootMatrix = cg.mInverse(worldCoords);
    }

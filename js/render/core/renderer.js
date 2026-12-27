@@ -447,7 +447,7 @@ precision highp float; // HIGH PRECISION FLOATS
  uniform int uTexture;
  uniform int uText;
  uniform int uTxtr;
- uniform int uShimmer;
+ uniform int uCharcoal;
  uniform int uBumpTexture;
  uniform int uBumpTxtr;
  uniform int uTransparentTexture;
@@ -763,7 +763,7 @@ vec3 lighting_contribution(
        color = 2. * diffuse;
     }
 
-    if (uShimmer == 1) {
+    if (uCharcoal == 1) {
        float t = 4. * uv.y * (1. - uv.y);
        t = t * t * t;
        t = t * t * t;
