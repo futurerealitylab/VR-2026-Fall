@@ -280,17 +280,34 @@ color *= .5
             if (clickSelected < 0)
                clickSelected = cs.selected;
             else {
-	       if (clickSelected != cs.selected)
-                  cs.objects.push({
-                     form:'link',
-                     id: nextId++,
-                     A: cs.objects[clickSelected].id,
-                     B: cs.objects[cs.selected].id,
-                     move: [0,0,0],
-                     scale: [1,1,1],
-                     yaw: 0,
-                     pitch: 0,
-                  });
+	       if (clickSelected != cs.selected) {
+
+                  // CREATE A LINK IF IT DOES NOT ALREADY EXIST.
+                  // IF THE LINK ALREADY EXISTS, THEN DELETE IT.
+
+                  let A = cs.objects[clickSelected].id;
+                  let B = cs.objects[cs.selected].id;
+		  let createLink = true;
+		  for (let n = 0 ; n < cs.objects.length ; n++) {
+		     let obj = cs.objects[n];
+		     if (obj.form == 'link' && obj.A == A && obj.B == B) {
+		        createLink = false;
+			cs.objects.splice(n, 1);
+			break;
+                     }
+		  }
+		  if (createLink)
+                     cs.objects.push({
+                        form:'link',
+                        id: nextId++,
+                        A: A,
+                        B: B,
+                        move: [0,0,0],
+                        scale: [1,1,1],
+                        yaw: 0,
+                        pitch: 0,
+                     });
+               }
                clickSelected = -1;
             }
          }
