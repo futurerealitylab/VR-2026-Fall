@@ -75,11 +75,11 @@ color *= .5
          let objB = cs.objects[j], sB = objB.scale[0];
          let A = objA.move;
          let B = objB.move;
-	 let U = cg.normalize(cg.subtract(B, A));
-	 let V = cg.normalize(cg.cross([0,0,1], U));
-	 A = cg.add(A, cg.scale(cg.add     (V,U), sA));
-	 B = cg.add(B, cg.scale(cg.subtract(V,U), sB));
-	 V = cg.scale(V, .5 * cg.distance(A,B));
+         let U = cg.normalize(cg.subtract(B, A));
+         let V = cg.normalize(cg.cross([0,0,1], U));
+         A = cg.add(A, cg.scale(cg.add     (V,U), sA));
+         B = cg.add(B, cg.scale(cg.subtract(V,U), sB));
+         V = cg.scale(V, .5 * cg.distance(A,B));
          for (let n = 0 ; n <= 30 ; n++) {
             let t = n / 30;
             path.push(cg.add(cg.mix(A, B, t), cg.scale(V, t * (1-t))));
@@ -99,9 +99,6 @@ color *= .5
       sphere    : curve.circle0PCW,
       torusZ    : curve.circleP0CW,
       tubeZ     : curve.circle0NCW,
-      linkE     : curve.arcE,
-      linkW     : curve.arcW,
-      linkS     : curve.arcS,
    };
 
    let objectColor = [.5,.5,.5];
@@ -110,64 +107,38 @@ color *= .5
    for (let form in sketch)
       matchCurves.addGlyphFromCurves(form, [ sketch[form] ], (time, T) =>
          matchCurves.animate( () => {
-	    morphTime = time;
+            morphTime = time;
             if (time == 0) {
-	       switch (form) {
-	       case 'linkE':
-	       case 'linkN':
-	       case 'linkW':
-	       case 'linkS':
-	          form = 'link';
-	          break;
-	       }
-	       cs.objects.push({
-	          form: form,
-		  id: nextId++,
-		  yaw: 0,
-		  pitch: 0,
-		  value: 0
-	       });
+               cs.objects.push({
+                  form: form,
+                  id: nextId++,
+                  yaw: 0,
+                  pitch: 0,
+               });
             }
             let obj = cs.objects[cs.objects.length-1];
-	    cs.selected = cs.objects.length-1;
+            cs.selected = cs.objects.length-1;
             if (time < 1) {
-	       if (form == 'link') {
-		  let stroke = cs.strokes[0];
-		  if (stroke && stroke.length >= 2) {
-		     let pointA = stroke[0];
-		     let pointB = stroke[stroke.length-1];
-		     let i = findObjectAtPoint(pointA);
-		     let j = findObjectAtPoint(pointB);
-		     if (i >= 0) obj.A = cs.objects[i].id;
-		     if (j >= 0) obj.B = cs.objects[j].id;
-		     obj.move = [0,0,0];
-		     obj.scale = [1,1,1];
-                     cs.strokes.length = 0;
-                  }
+               switch (form) {
+               case 'textWindow':
+                  obj.output = { type: 'text', text: shaderCode, index: shaderCode.length };
+                  break;
+               case 'slider':
+                  obj.output = { type: 'value', value: 0 };
+                  break;
                }
-	       else {
-		  switch (form) {
-	          case 'textWindow':
-	             obj.output = { type: 'text', text: shaderCode, index: shaderCode.length };
-		     break;
-		  case 'slider':
-	             obj.output = { type: 'value', value: 0 };
-		     break;
-                  }
-                  obj.move  = [T[0],T[1],T[2]];
-                  obj.scale = [T[3],T[3],T[3]*time];
-                  obj.color = objectColor;
-               }
-	       isDirty = true;
+               obj.move  = [T[0],T[1],T[2]];
+               obj.scale = [T[3],T[3],T[3]*time];
+               obj.color = objectColor;
+               isDirty = true;
             }
-	    else if (! obj.isFinishedMorphing) {
-	       obj.isFinishedMorphing = true;
-	       if (form != 'link')
-                  obj.scale = [T[3],T[3],T[3]];
+            else if (! obj.isFinishedMorphing) {
+               obj.isFinishedMorphing = true;
+               obj.scale = [T[3],T[3],T[3]];
                cs.strokes.length = 0;
-	       morphTime = 0;
-	       isDirty = true;
-	    }
+               morphTime = 0;
+               isDirty = true;
+            }
          } )
       );
 
@@ -208,7 +179,7 @@ color *= .5
          let obj = cs.objects[n];
          if (obj.form == 'link')
             if (obj.A == id || obj.B == id)
-	       cs.objects.splice(n--, 1);
+               cs.objects.splice(n--, 1);
       }
    }
 
@@ -219,78 +190,120 @@ color *= .5
          return;
       if (cs.action == null) {
          let n = findObjectAtPoint(finger);
-	 if (n >= 0)
+         if (n >= 0)
             cs.selected = n;
       }
-      if (cs.action == 'down')
+      if (cs.action == 'draw' || cs.action == 'vary')
          drag();
       if (cs.selected >= 0) {
-	 let motion = cg.subtract(finger, prevFinger);
-	 switch (cs.action) {
-	    case ADJUST:
-	    {
-	       let obj = cs.objects[cs.selected];
-	       let dy = motion[1] / obj.scale[1];
-	       obj.output.value = Math.max(-1, Math.min(1, obj.output.value + dy));
-	    }
-	    break;
-	    case COLOR:
-	    {
-	       let obj = cs.objects[cs.selected];
-	       let clip = i => Math.max(0, Math.min(1, objectColor[i]));
-	       objectColor = cg.add([clip(0),clip(1),clip(2)], cg.scale(motion,4));
-	       obj.color = objectColor.slice();
-	    }
-	    break;
-	    case DELETE:
-	    {
-	       let id = cs.objects[cs.selected].id;
-	       cs.objects.splice(cs.selected, 1);
-	       removeLinksToID(id);
-	       cs.selected = -1;
-	       cs.action = null;
-	    }
-	    break;
-	    case MOVE:
-	    {
-	       let obj = cs.objects[cs.selected];
-	       obj.move = cg.add(obj.move, motion);
+         let motion = cg.subtract(finger, prevFinger);
+         switch (cs.action) {
+            case ADJUST:
+            {
+               let obj = cs.objects[cs.selected];
+               let dy = motion[1] / obj.scale[1];
+               obj.output.value = Math.max(-1, Math.min(1, obj.output.value + dy));
             }
-	    break;
-	    case SCALE:
-	    {
-	       let obj = cs.objects[cs.selected];
-	       obj.scale = cg.scale(obj.scale, 1 + 2 * motion[1]);
-	    }
-	    break;
-	    case ROTATE:
-	    {
-	       let obj = cs.objects[cs.selected];
-	       obj.yaw   += 4 * motion[0];
-	       obj.pitch -= 4 * motion[1];
+            break;
+            case COLOR:
+            {
+               let obj = cs.objects[cs.selected];
+               let clip = i => Math.max(0, Math.min(1, objectColor[i]));
+               objectColor = cg.add([clip(0),clip(1),clip(2)], cg.scale(motion,4));
+               obj.color = objectColor.slice();
             }
-	    break;
-	 }
-	 isDirty = true;
+            break;
+            case DELETE:
+            {
+               let id = cs.objects[cs.selected].id;
+               cs.objects.splice(cs.selected, 1);
+               removeLinksToID(id);
+               cs.selected = -1;
+               cs.action = null;
+            }
+            break;
+            case MOVE:
+            {
+               let obj = cs.objects[cs.selected];
+               obj.move = cg.add(obj.move, motion);
+            }
+            break;
+            case SCALE:
+            {
+               let obj = cs.objects[cs.selected];
+               obj.scale = cg.scale(obj.scale, 1 + 2 * motion[1]);
+            }
+            break;
+            case ROTATE:
+            {
+               let obj = cs.objects[cs.selected];
+               obj.yaw   += 4 * motion[0];
+               obj.pitch -= 4 * motion[1];
+            }
+            break;
+         }
+         isDirty = true;
       }
       prevFinger = finger.slice();
    }
 
+   let clickSelected = -1;
+   let dragPoint = [0,0,0], dragCount = 0;
+
    let press = () => {
-      cs.action = 'down';
-      cs.strokes.length = 0;
-      cs.strokes.push([finger]);
-      morphTime = 0;
+      if (cs.selected >= 0 && findObjectAtPoint(finger) == cs.selected) {
+         cs.action = 'vary';
+         dragPoint = finger.slice();
+	 dragCount = 0;
+      }
+      else {
+         cs.action = 'draw';
+         cs.strokes.length = 0;
+         cs.strokes.push([finger]);
+         morphTime = 0;
+      }
       isDirty = true;
    }
    let drag = () => {
-      cs.strokes[cs.strokes.length-1].push(finger);
+      if (cs.action == 'vary') {
+         let D = cg.subtract(finger, dragPoint);
+	 dragPoint = finger.slice();
+         let obj = cs.objects[cs.selected];
+         switch (obj.form) {
+	 case 'slider':
+	    obj.output.value = Math.max(-1,Math.min(1,obj.output.value + D[1]/obj.scale[1]));
+	    break;
+	 }
+	 dragCount++;
+      }
+      else
+         cs.strokes[0].push(finger);
       isDirty = true;
    }
    let release = () => {
-      if (cs.strokes[0].length < 10)
+      if (cs.action == 'vary') {
          cs.action = null;
+         if (dragCount < 20) {
+            if (clickSelected < 0)
+               clickSelected = cs.selected;
+            else {
+	       if (clickSelected != cs.selected)
+                  cs.objects.push({
+                     form:'link',
+                     id: nextId++,
+                     A: cs.objects[clickSelected].id,
+                     B: cs.objects[cs.selected].id,
+                     move: [0,0,0],
+                     scale: [1,1,1],
+                     yaw: 0,
+                     pitch: 0,
+                  });
+               clickSelected = -1;
+            }
+         }
+      }
       else {
+         clickSelected = -1;
          ST = matchCurves.recognize(cs.strokes);
          cs.action = 'morph';
          timer = 0;
@@ -302,11 +315,11 @@ color *= .5
       for (let n = 0 ; n < cs.objects.length ; n++)
          if (cs.objects[n].form != 'link') {
             let object = objects.child(n);
-	    if (object) {
-	       let m = cg.mInverse(object.getMatrix());
-	       let p = cg.mTransform(m, pos);
-	       if (p[0]*p[0] < 1 && p[1]*p[1] < 1 && p[2]*p[2] < 1)
-	          return n;
+            if (object) {
+               let m = cg.mInverse(object.getMatrix());
+               let p = cg.mTransform(m, pos);
+               if (p[0]*p[0] < 1 && p[1]*p[1] < 1 && p[2]*p[2] < 1)
+                  return n;
             }
          }
       return -1;
@@ -315,7 +328,7 @@ color *= .5
    let findObjectIndexFromID = id => {
       for (let n = 0 ; n < cs.objects.length ; n++)
          if (cs.objects[n].id == id)
-	    return n;
+            return n;
    }
 
    // MOUSE DRAG ON THE TRACKPAD SETS ONE OF 9 GESTURE TYPES BY
@@ -363,11 +376,11 @@ color *= .5
       keyDown[e.code] = true;
       if (keyDown.AltLeft || keyDown.AltRight) {
          switch (e.code) {
-	 case 'Space':
-	    if (cs.action != 'down')
-	       press();
-	    break;
-	 }
+         case 'Space':
+            if (cs.action != 'draw' && cs.action != 'vary')
+               press();
+            break;
+         }
       }
    }
    window.keyup = e => {
@@ -394,30 +407,30 @@ color *= .5
          case 'KeyM'      : setAction(MOVE  ); break;
          case 'KeyR'      : setAction(ROTATE); break;
          case 'KeyS'      : setAction(SCALE ); break;
-	 case 'Space'     : release(); break;
-	 }
+         case 'Space'     : release(); break;
+         }
       }
       else if (cs.selected >= 0) {
          let obj = cs.objects[cs.selected];
-	 if (obj.form == 'textWindow') {
-	    let text = obj.output.text;
-	    let i = obj.output.index;
-	    switch (e.code) {
+         if (obj.form == 'textWindow') {
+            let text = obj.output.text;
+            let i = obj.output.index;
+            switch (e.code) {
             case 'AltLeft'   : break;
             case 'AltRight'  : break;
             case 'ArrowDown' : i = textDown(text, i); break;
             case 'ArrowLeft' : i = Math.max(0, i-1); break;
             case 'ArrowRight': i = Math.min(i+1, text.length); break;
             case 'ArrowUp'   : i = textUp(text, i); break;
-	    case 'Backspace' : text = text.slice(0,i-1) + text.slice(i--); break;
-	    case 'Enter'     : text = text.slice(0,i) + '\n' + text.slice(i++); break;
+            case 'Backspace' : text = text.slice(0,i-1) + text.slice(i--); break;
+            case 'Enter'     : text = text.slice(0,i) + '\n' + text.slice(i++); break;
             case 'ShiftLeft' : break;
             case 'ShiftRight': break;
             default          : text = text.slice(0,i) + e.key + text.slice(i++); break;
-	    }
-	    obj.output.text = text;
-	    obj.output.index = i;
-	 }
+            }
+            obj.output.text = text;
+            obj.output.index = i;
+         }
       }
       isDirty = true;
    }
@@ -451,25 +464,25 @@ color *= .5
 
          if (isFinger = clients.length > 1) {
             let headsetID = clients[clients[0] == clientID ? 1 : 0];
-	    let f = clientState.finger(headsetID,'right',1);
-	    if (cg.distance(f, finger) > .001)
-	       finger = f;
+            let f = clientState.finger(headsetID,'right',1);
+            if (cg.distance(f, finger) > .001)
+               finger = f;
          }
 
-	 move();
+         move();
 
          // SHOW THE CURRENT LECTURE SLIDE IN THE BACKGROUND
 
          if (slidesList && slides.length == 1) {
-	    let slideNames = slidesList.split('\n');
-	    for (let i = 0 ; i < slideNames.length ; i++)
-	       if (slideNames[i])
-	          slides.push(slideNames[i]);
-	 }
+            let slideNames = slidesList.split('\n');
+            for (let i = 0 ; i < slideNames.length ; i++)
+               if (slideNames[i])
+                  slides.push(slideNames[i]);
+         }
          if (slide && ! slide.isPlaced && slide.txtrSize) {
             slide.identity()
-	         .move(0, 2, -2)
-	         .scale(2 * slide.txtrSize[0] / slide.txtrSize[1], 2, 1);
+                 .move(0, 2, -2)
+                 .scale(2 * slide.txtrSize[0] / slide.txtrSize[1], 2, 1);
             slide.isPlaced = true;
          }
 
@@ -483,14 +496,14 @@ color *= .5
             else {                                   // ANIMATE AFTER MORPHING
                let glyph = matchCurves.glyph(ST[2]);
                if (glyph.code) {
-	          if (prevTimer < 1)
-	             timer = 1;
+                  if (prevTimer < 1)
+                     timer = 1;
                   glyph.code(timer - 1, ST[3]);
                }
-	       if (timer >= 2)
-	          cs.action = null;
+               if (timer >= 2)
+                  cs.action = null;
             }
-	    isDirty = true;
+            isDirty = true;
          }
 
          // FOLLOW ALL ACTIVE LINKS AND ACT ON THEM
@@ -499,25 +512,25 @@ color *= .5
             cs.objects[n].input = [];
          for (let n = 0 ; n < cs.objects.length ; n++) {
             let obj = cs.objects[n];
-	    if (obj.form == 'link') {
+            if (obj.form == 'link') {
                let i = findObjectIndexFromID(obj.A);
                let j = findObjectIndexFromID(obj.B);
-	       if (i >= 0 && j >= 0) {
-	          let objA = cs.objects[i];
-	          let objB = cs.objects[j];
-	          if (objA.output) {
-	             objB.input.push(objA.output);
-		     isDirty = true;
+               if (i >= 0 && j >= 0) {
+                  let objA = cs.objects[i];
+                  let objB = cs.objects[j];
+                  if (objA.output) {
+                     objB.input.push(objA.output);
+                     isDirty = true;
                   }
                }
-	    }
+            }
          }
 
          // IF LOCAL STATE CHANGES, FORCE SYNCHRONIZATION WITH HEADSET
 
          if (isDirty) {
             server.broadcastGlobal('cs');
-	    isDirty = false;
+            isDirty = false;
          }
 
          // ENSURE SCENE STATE BETWEEN COMPUTER AND HEADSET REMAINS SYNCHRONIZED
@@ -530,19 +543,20 @@ color *= .5
       if (isHeadset || fakeXR) {
          while (messages.nChildren() > 0)
             messages.remove(0);
-         messages.addText('PRESENTER VIEW').move(0,2,0);
+         messages.addText('PRESENTER VIEW ' + dragCount).move(0,2,0);
          messages.addText(cs.action == ADJUST ? 'adjust'
-	                : cs.action == COLOR  ? 'color'
-	                : cs.action == DELETE ? 'delete'
-	                : cs.action == MOVE   ? 'move'
-	                : cs.action == SCALE  ? 'scale'
-	                : cs.action == ROTATE ? 'rotate'
-	                : cs.action == 'down' ? 'down'
-	                : '').color(.5,.75,1);
+                        : cs.action == COLOR  ? 'color'
+                        : cs.action == DELETE ? 'delete'
+                        : cs.action == MOVE   ? 'move'
+                        : cs.action == SCALE  ? 'scale'
+                        : cs.action == ROTATE ? 'rotate'
+                        : cs.action == null   ? ''
+                        : cs.action).color(.5,.75,1);
       }
 
       if (! isHeadset)
-         scene.identity().scale(6,6,-1).move(cs.offset);
+         //scene.identity().scale(6,6,-1).move(cs.offset);
+         scene.identity().move(0,-1,0).scale(2,2,-1).move(cs.offset);
 
       // EVERY ANIMATION FRAME, REBUILD THE USER'S DRAWING FROM THE SCENE STATE
 
@@ -552,10 +566,10 @@ color *= .5
       for (let n = 0 ; n < cs.strokes.length ; n++)
          if (cs.strokes[n].length >= 2) {
             let stroke = strokes.add(clay.ribbonForm(cs.strokes[n],
-	                        (isCharcoal ? .016 : .006) * (1-morphTime), 'stroke'+n))
-		                .color(isCharcoal ? objectColor : [0,0,0]);
+                                (isCharcoal ? .016 : .006) * (1-morphTime), 'stroke'+n))
+                                .color(isCharcoal ? objectColor : [0,0,0]);
             if (isCharcoal)
-	       stroke.flag('uCharcoal');
+               stroke.flag('uCharcoal');
          }
 
       // DISPLAY ALL OBJECTS, REBUILDING FROM THE SCENE STATE
@@ -564,98 +578,108 @@ color *= .5
          objects.remove(0);
       for (let n = 0 ; n < cs.objects.length ; n++) {
          let obj = cs.objects[n];
-	 let object = objects.add();
-	 switch (obj.form) {
-	 case 'textWindow':
+         let object = objects.add();
+         switch (obj.form) {
+         case 'textWindow':
 
-	    let text = obj.output.text;
-	    let index = obj.output.index;
+            let text = obj.output.text;
+            let index = obj.output.index;
 
-	    // SHOW TEXT
+            // SHOW TEXT
 
-	    object.addText(padText(text,30,15)).move(0,1,0).scale(1/15);
+            object.addText(padText(text,30,15)).move(0,1,0).scale(1/15);
 
-	    // SHOW CURSOR
+            // SHOW CURSOR
 
             if (text != null && text.length > 0) {
-	       let lines = text.split('\n');
-	       loop:
-	       for (let row=0, i=0 ; row < lines.length ; row++)
-	       for (let col=0 ; col <= lines[row].length ; col++, i++)
-	          if (i == index) {
-	             object.add('cube').color(1,0,0).opacity(.3)
-			   .move((2*col+1)/30-1, 1-(2*row+1)/15, 0)
-			   .scale(1/30, 1/15, 1/3000);
-	             break loop;
-	          }
+               let lines = text.split('\n');
+               loop:
+               for (let row=0, i=0 ; row < lines.length ; row++)
+               for (let col=0 ; col <= lines[row].length ; col++, i++)
+                  if (i == index) {
+                     object.add('cube').color(1,0,0).opacity(.3)
+                           .move((2*col+1)/30-1, 1-(2*row+1)/15, 0)
+                           .scale(1/30, 1/15, 1/3000);
+                     break loop;
+                  }
             }
             break;
-	 case 'slider':
-	    object.add('tubeZ').move(0,obj.output.value,0).scale(.1);
-	    object.add('cube').scale(.05,1.05,.049);
-	    object.add('cube').scale(.025,1.025,.05).color(0,0,0).dull();
+         case 'slider':
+            object.add('tubeZ').move(0,obj.output.value,0).scale(.1);
+            object.add('cube').scale(.05,1.05,.049);
+            object.add('cube').scale(.025,1.025,.05).color(0,0,0).dull();
             break;
-	 case 'link':
+         case 'link':
             let path = createLinkPath(obj);
-	    if (path.length >= 2) {
+            if (path.length >= 2) {
                object.color(0,0,0).dull();
                object.add(clay.ribbonForm(path, .005, 'link'+n));
-	       let A = path[path.length-2];
-	       let B = path[path.length-1];
-	       let D = cg.normalize(cg.subtract(B,A));
-	       let C = cg.normalize(cg.cross([0,0,1],D));
-	       D = cg.scale(D,.03);
-	       C = cg.scale(C,.02);
-	       B = cg.subtract(B,cg.scale(D,.7));
-	       let vertexData = [
-	          [B[0]-C[0],B[1]-C[1],B[2]-C[2], 0,0,1, 0,0],
-	          [B[0]+D[0],B[1]+D[1],B[2]+D[2], 0,0,1, 0,0],
-	          [B[0]+C[0],B[1]+C[1],B[2]+C[2], 0,0,1, 0,0],
-	       ];
+               let A = path[path.length-2];
+               let B = path[path.length-1];
+               let D = cg.normalize(cg.subtract(B,A));
+               let C = cg.normalize(cg.cross([0,0,1],D));
+               D = cg.scale(D,.03);
+               C = cg.scale(C,.02);
+               B = cg.subtract(B,cg.scale(D,.7));
+               let vertexData = [
+                  [B[0]-C[0],B[1]-C[1],B[2]-C[2], 0,0,1, 0,0],
+                  [B[0]+D[0],B[1]+D[1],B[2]+D[2], 0,0,1, 0,0],
+                  [B[0]+C[0],B[1]+C[1],B[2]+C[2], 0,0,1, 0,0],
+               ];
                clay.defineMesh('arrowHead'+n, clay.trianglesMesh(vertexData));
-	       object.add('arrowHead'+n);
-	    }
-	    break;
-	 default:
+               object.add('arrowHead'+n);
+            }
+            break;
+         default:
             object.add(obj.form);
-	    let np = 0;
-	    for (let n = 0 ; n < obj.input.length ; n++)
-	       switch (obj.input[n].type) {
-	       case 'text':
-	          let code = obj.input[n].text;
-	          object.flag('uCustomShader');
-	          object.customShader(`
-	             uniform int uCustomShader;
-	             --------------------------
-	             if (uCustomShader == 1) { ${code} }
-		  `);
-	          break;
-	       case 'value':
+            let np = 0;
+            for (let n = 0 ; n < obj.input.length ; n++)
+               switch (obj.input[n].type) {
+               case 'text':
+                  let code = obj.input[n].text;
+                  object.flag('uCustomShader');
+                  object.customShader(`
+                     uniform int uCustomShader;
+                     --------------------------
+                     if (uCustomShader == 1) { ${code} }
+                  `);
+                  break;
+               case 'value':
                   object.param(np++, obj.input[n].value);
-	          break;
+                  break;
                }
-	    break;
+            break;
          }
          object.move(obj.move)
-	       .turnY(obj.yaw)
-	       .turnX(obj.pitch)
-	       .scale(obj.scale)
-	       .color(obj.color);
+               .turnY(obj.yaw)
+               .turnX(obj.pitch)
+               .scale(obj.scale)
+               .color(obj.color);
       }
 
       // IF THERE IS A SELECTED OBJECT, HIGHLIGHT IT FOR THE PRESENTER
 
       if (isHeadset || fakeXR) {
          if (cs.selected >= 0) {
-	    let obj = cs.objects[cs.selected];
-	    if (obj.form != 'link')
-	       objects.add('cube').move(obj.move)
-	                          .turnY(obj.yaw)
-	                          .turnX(obj.pitch)
-	                          .scale(cg.scale(obj.scale,1.1))
-	                          .color(10,10,10).dull()
-	                          .opacity(.5);
-	 }
+            let obj = cs.objects[cs.selected];
+            if (obj.form != 'link')
+               objects.add('cube').move(obj.move)
+                                  .turnY(obj.yaw)
+                                  .turnX(obj.pitch)
+                                  .scale(cg.scale(obj.scale,1.1))
+                                  .color(10,10,10).dull()
+                                  .opacity(.5);
+         }
+         if (clickSelected >= 0) {
+            let obj = cs.objects[clickSelected];
+            if (obj.form != 'link')
+               objects.add('cube').move(obj.move)
+                                  .turnY(obj.yaw)
+                                  .turnX(obj.pitch)
+                                  .scale(cg.scale(obj.scale,1.1))
+                                  .color(10,0,0).dull()
+                                  .opacity(.5);
+         }
       }
    });
 
