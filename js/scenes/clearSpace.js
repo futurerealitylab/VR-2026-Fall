@@ -12,7 +12,7 @@ virtualCursorOn(canvas);
 
 // THE USER SELECTS A MODIFY MODE BY SWIPING IN A COMPASS DIRECTION
 
-const MOVE=_E, LINK=_NE, SCALE=_N, ADJUST=_NW, ROTATE=_W, DELETE=_SW, COLOR=_S;
+const MOVE=_E, LINK=_NE, SCALE=_N, ROTATE=_W, DELETE=_SW, COLOR=_S;
 
 // INITIAL SHARED STATE BETWEEN COMPUTER AND HEADSEt CLIENTS
 
@@ -198,13 +198,6 @@ color *= .5
       if (cs.selected >= 0) {
          let motion = cg.subtract(finger, prevFinger);
          switch (cs.action) {
-            case ADJUST:
-            {
-               let obj = cs.objects[cs.selected];
-               let dy = motion[1] / obj.scale[1];
-               obj.output.value = Math.max(-1, Math.min(1, obj.output.value + dy));
-            }
-            break;
             case COLOR:
             {
                let obj = cs.objects[cs.selected];
@@ -400,7 +393,6 @@ color *= .5
          case 'Digit4'    : cs.offset[1] += .05; break;
          case 'Digit5'    : cs.offset[2] -= .05; break;
          case 'Digit6'    : cs.offset[2] += .05; break;
-         case 'KeyA'      : setAction(ADJUST); break;
          case 'KeyC'      : setAction(COLOR ); break;
          case 'KeyD'      : setAction(DELETE); break;
          case 'KeyF'      : fakeXR = ! fakeXR; break;
@@ -543,9 +535,8 @@ color *= .5
       if (isHeadset || fakeXR) {
          while (messages.nChildren() > 0)
             messages.remove(0);
-         messages.addText('PRESENTER VIEW ' + dragCount).move(0,2,0);
-         messages.addText(cs.action == ADJUST ? 'adjust'
-                        : cs.action == COLOR  ? 'color'
+         messages.addText('PRESENTER VIEW').move(0,2,0);
+         messages.addText(cs.action == COLOR  ? 'color'
                         : cs.action == DELETE ? 'delete'
                         : cs.action == MOVE   ? 'move'
                         : cs.action == SCALE  ? 'scale'
