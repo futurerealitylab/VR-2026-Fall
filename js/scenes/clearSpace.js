@@ -17,12 +17,14 @@ const MOVE=_E, LINK=_NE, SCALE=_N, ROTATE=_W, DELETE=_SW, COLOR=_S;
 // INITIAL SHARED STATE BETWEEN COMPUTER AND HEADSEt CLIENTS
 
 let initState = () => {
+   let offset = window.cs ? cs.offset : [0,0,0];
    window.cs = {
       strokes   : [],
       objects   : [],
       action    : null,
+      clicked   : -1,
       selected  : -1,
-      offset    : [0,0,0],
+      offset    : offset
    };
 }
 
@@ -240,7 +242,6 @@ color *= .5
       prevFinger = finger.slice();
    }
 
-   let clickSelected = -1;
    let dragPoint = [0,0,0], dragCount = 0;
 
    let press = () => {
@@ -277,15 +278,15 @@ color *= .5
       if (cs.action == 'vary') {
          cs.action = null;
          if (dragCount < 20) {
-            if (clickSelected < 0)
-               clickSelected = cs.selected;
+            if (cs.clicked < 0)
+               cs.clicked = cs.selected;
             else {
-	       if (clickSelected != cs.selected) {
+	       if (cs.clicked != cs.selected) {
 
                   // CREATE A LINK IF IT DOES NOT ALREADY EXIST.
                   // IF THE LINK ALREADY EXISTS, THEN DELETE IT.
 
-                  let A = cs.objects[clickSelected].id;
+                  let A = cs.objects[cs.clicked].id;
                   let B = cs.objects[cs.selected].id;
 		  let createLink = true;
 		  for (let n = 0 ; n < cs.objects.length ; n++) {
@@ -308,12 +309,12 @@ color *= .5
                         pitch: 0,
                      });
                }
-               clickSelected = -1;
+               cs.clicked = -1;
             }
          }
       }
       else {
-         clickSelected = -1;
+         cs.clicked = -1;
          ST = matchCurves.recognize(cs.strokes);
          cs.action = 'morph';
          timer = 0;
@@ -474,7 +475,7 @@ color *= .5
          if (isFinger = clients.length > 1) {
             let headsetID = clients[clients[0] == clientID ? 1 : 0];
             let f = clientState.finger(headsetID,'right',1);
-            if (cg.distance(f, finger) > .001)
+            if (cg.distance(f, finger) > 0)
                finger = f;
          }
 
@@ -562,9 +563,10 @@ color *= .5
                         : cs.action).color(.5,.75,1);
       }
 
-      if (! isHeadset)
-         //scene.identity().scale(6,6,-1).move(cs.offset);
-         scene.identity().move(0,-1,0).scale(2,2,-1).move(cs.offset);
+      if (! isHeadset) {
+         let s = videoAspectRatio > 1.5 ? 3 : 2;
+         scene.identity().move(0,-1,0).scale(s,s,-1).move(cs.offset);
+      }
 
       // EVERY ANIMATION FRAME, REBUILD THE USER'S DRAWING FROM THE SCENE STATE
 
@@ -605,9 +607,11 @@ color *= .5
                for (let row=0, i=0 ; row < lines.length ; row++)
                for (let col=0 ; col <= lines[row].length ; col++, i++)
                   if (i == index) {
-                     object.add('cube').color(1,0,0).opacity(.3)
-                           .move((2*col+1)/30-1, 1-(2*row+1)/15, 0)
-                           .scale(1/30, 1/15, 1/3000);
+                     let cursor = object.add().color(1,0,0).move((2*col+1)/30-1, 1-(2*row+1)/15, 0).scale(1/30, 1/15, 1/3000);
+		     cursor.add('cube').move(-1,0,0).scale(.2,1.1,1);
+		     cursor.add('cube').move( 1,0,0).scale(.2,1.1,1);
+		     cursor.add('cube').move(0,-1,0).scale(1,.1,1);
+		     cursor.add('cube').move(0, 1,0).scale(1,.1,1);
                      break loop;
                   }
             }
@@ -668,26 +672,19 @@ color *= .5
       // IF THERE IS A SELECTED OBJECT, HIGHLIGHT IT FOR THE PRESENTER
 
       if (isHeadset || fakeXR) {
-         if (cs.selected >= 0) {
-            let obj = cs.objects[cs.selected];
-            if (obj.form != 'link')
+         let highlight = (n, color) => {
+	    if (n >= 0) {
+               let obj = cs.objects[n];
                objects.add('cube').move(obj.move)
                                   .turnY(obj.yaw)
                                   .turnX(obj.pitch)
-                                  .scale(cg.scale(obj.scale,1.1))
-                                  .color(10,10,10).dull()
+                                  .scale(cg.scale(obj.scale,1.05))
+                                  .color(color).dull()
                                   .opacity(.5);
-         }
-         if (clickSelected >= 0) {
-            let obj = cs.objects[clickSelected];
-            if (obj.form != 'link')
-               objects.add('cube').move(obj.move)
-                                  .turnY(obj.yaw)
-                                  .turnX(obj.pitch)
-                                  .scale(cg.scale(obj.scale,1.1))
-                                  .color(10,0,0).dull()
-                                  .opacity(.5);
-         }
+	    }
+	 }
+	 highlight(cs.clicked , [10,0,0]);
+	 highlight(cs.selected, [10,10,10]);
       }
    });
 
