@@ -10,11 +10,11 @@ let sequence = 'slidesKen';
 
 virtualCursorOn(canvas);
 
-// THE USER SELECTS A MODIFY MODE BY SWIPING IN A COMPASS DIRECTION
+// THE USER SELECTS A MODIFY MODE BY SWIPING IN A COMPASS DIRECTION.
 
-const MOVE=_E, LINK=_NE, SCALE=_N, ROTATE=_W, DELETE=_SW, COLOR=_S;
+const MOVE=_E, SCALE=_N, ROTATE=_W, DELETE=_SW, COLOR=_S;
 
-// INITIAL SHARED STATE BETWEEN COMPUTER AND HEADSEt CLIENTS
+// INITIAL SHARED STATE BETWEEN COMPUTER AND HEADSEt CLIENTS.
 
 let initState = () => {
    let offset = window.cs ? cs.offset : [0,0,0];
@@ -32,7 +32,7 @@ initState();
 
 export const init = async model => {
 
-   // LOAD THE PRESENTER'S SLIDE DECK DESCRIPTION FILE
+   // LOAD THE PRESENTER'S SLIDE DECK DESCRIPTION FILE.
 
    let slidesList, slides = [''];
    async function loadTextFile(fileName) {
@@ -47,7 +47,7 @@ export const init = async model => {
    loadTextFile(sequence);
    window.interactMode = 4;
 
-   // SET UP THE VIDEO OF THE PRESENTER THAT WILL BE SEEN ON THE COMPUTER
+   // SET UP THE VIDEO OF THE PRESENTER THAT WILL BE SEEN ON THE COMPUTER.
 
    let background;     // background OBJECTS APPEAR BEHIND THE PRESENTER
    if (! isHeadset) {   // VIDEO WHEN IN FRONT OF A WHITE WALL OR WHITEBOARD.
@@ -59,14 +59,14 @@ export const init = async model => {
    let isDirty = false, ST = null, timer, penDown, isBgText;
    let fakeXR = false, isPenDown = false;
 
-   // THIS IS EXAMPLE SHADER CODE, TO GET US STARTED
+   // THIS IS EXAMPLE SHADER CODE, TO GET US STARTED.
 
    let shaderCode = `\
 color *= .5
   + noise(2.*vAPos -
   uTime*vec3(0.,_[0],.4));`;
 
-   // CREATE THE VISIBLE PATH OF A LINK BETWEEN TWO OBJECTS
+   // CREATE THE VISIBLE PATH OF A LINK BETWEEN TWO OBJECTS.
 
    let createLinkPath = link => {
       let path = [];
@@ -90,7 +90,7 @@ color *= .5
       return path;
    }
 
-   // CONVERT HAND-DRAWN SKETCHES TO 3D OBJECTS IN THE SCENE
+   // CONVERT HAND-DRAWN SKETCHES TO 3D OBJECTS IN THE SCENE.
 
    let matchCurves = new MatchCurves();
 
@@ -105,6 +105,8 @@ color *= .5
 
    let objectColor = [.5,.5,.5];
    let morphTime = 0, nextId = 0;
+
+   // DEFINE THE MAPPINGS FROM FREE-HAND SKETCH TO OBJECT TYPE.
 
    for (let form in sketch)
       matchCurves.addGlyphFromCurves(form, [ sketch[form] ], (time, T) =>
@@ -144,14 +146,14 @@ color *= .5
          } )
       );
 
-   // CREATE THE SCENE'S ROOT OBJECT AND TOP LEVEL SUB-OBJECTS
+   // CREATE THE SCENE'S ROOT OBJECT AND ITS TOP LEVEL SUB-OBJECTS.
 
    let scene    = model.add();
    let messages = scene.add().move(0,1,0).scale(.02);
    let strokes  = scene.add().dull();
    let objects  = scene.add();
 
-   // HANDLE ADVANCING THROUGH THE SLIDE DECK ON THE COMPUTER
+   // HANDLE ADVANCING THROUGH THE SLIDE DECK ON THE COMPUTER.
 
    let slide, slideIndex = 0;
 
@@ -171,7 +173,7 @@ color *= .5
    let loadNextSlide  = () => loadSlide((slideIndex + 1) % slides.length);
    let loadPrevSlide  = () => loadSlide((slideIndex + slides.length - 1) % slides.length);
 
-   // ON THE HEADSET, RESPOND TO A FINGER OR A CONTROLLER MOVING IN 3D
+   // ON THE HEADSET, RESPOND TO A FINGER OR A CONTROLLER MOVING IN 3D.
 
    let pos = {left: [0,0,0], right: [0,0,0]};
    let drawingHand = 'right';
@@ -184,6 +186,8 @@ color *= .5
                cs.objects.splice(n--, 1);
       }
    }
+
+   // THE move() FUNCTION GETS CALLED EVERY ANIMATION FRAME.
 
    let prevFinger = [0,0,0];
 
@@ -248,7 +252,7 @@ color *= .5
       if (cs.selected >= 0 && findObjectAtPoint(finger) == cs.selected) {
          cs.action = 'vary';
          dragPoint = finger.slice();
-	 dragCount = 0;
+         dragCount = 0;
       }
       else {
          cs.action = 'draw';
@@ -261,14 +265,14 @@ color *= .5
    let drag = () => {
       if (cs.action == 'vary') {
          let D = cg.subtract(finger, dragPoint);
-	 dragPoint = finger.slice();
+         dragPoint = finger.slice();
          let obj = cs.objects[cs.selected];
          switch (obj.form) {
-	 case 'slider':
-	    obj.output.value = Math.max(-1,Math.min(1,obj.output.value + D[1]/obj.scale[1]));
-	    break;
-	 }
-	 dragCount++;
+         case 'slider':
+            obj.output.value = Math.max(-1,Math.min(1,obj.output.value + D[1]/obj.scale[1]));
+            break;
+         }
+         dragCount++;
       }
       else
          cs.strokes[0].push(finger);
@@ -278,41 +282,48 @@ color *= .5
       if (cs.action == 'vary') {
          cs.action = null;
          if (dragCount < 20) {
+
+            // CLICK ON AN OBJECT TO START LINK CREATION.
+
             if (cs.clicked < 0)
                cs.clicked = cs.selected;
-            else {
-	       if (cs.clicked != cs.selected) {
 
-                  // CREATE A LINK IF IT DOES NOT ALREADY EXIST.
-                  // IF THE LINK ALREADY EXISTS, THEN DELETE IT.
+            // THE LINK IS ONLY CREATED IF NEXT CLICK IS ON A DIFFERENT OBJECT.
 
-                  let A = cs.objects[cs.clicked].id;
-                  let B = cs.objects[cs.selected].id;
-		  let createLink = true;
-		  for (let n = 0 ; n < cs.objects.length ; n++) {
-		     let obj = cs.objects[n];
-		     if (obj.form == 'link' && obj.A == A && obj.B == B) {
-		        createLink = false;
-			cs.objects.splice(n, 1);
-			break;
-                     }
-		  }
-		  if (createLink)
-                     cs.objects.push({
-                        form:'link',
-                        id: nextId++,
-                        A: A,
-                        B: B,
-                        move: [0,0,0],
-                        scale: [1,1,1],
-                        yaw: 0,
-                        pitch: 0,
-                     });
+            else if (cs.clicked != cs.selected) {
+
+               // CREATE A LINK IF IT DOES NOT ALREADY EXIST.
+               // IF THE LINK ALREADY EXISTS, THEN DELETE IT INSTEAD.
+
+               let A = cs.objects[cs.clicked].id;
+               let B = cs.objects[cs.selected].id;
+               let createLink = true;
+               for (let n = 0 ; n < cs.objects.length ; n++) {
+                  let obj = cs.objects[n];
+                  if (obj.form == 'link' && obj.A == A && obj.B == B) {
+                     createLink = false;
+                     cs.objects.splice(n, 1);
+                     break;
+                  }
                }
+               if (createLink)
+                  cs.objects.push({
+                     form:'link',
+                     id: nextId++,
+                     A: A,
+                     B: B,
+                     move: [0,0,0],
+                     scale: [1,1,1],
+                     yaw: 0,
+                     pitch: 0,
+                  });
                cs.clicked = -1;
             }
          }
       }
+
+      // FINISHED DRAWING A STROKE. MORPH IT INTO AN OBJECT.
+
       else {
          cs.clicked = -1;
          ST = matchCurves.recognize(cs.strokes);
@@ -321,6 +332,8 @@ color *= .5
       }
       isDirty = true;
    }
+
+   // FIND WHAT OBJECT, IF ANY, IS LOCATED AT THIS POINT IN SPACE.
 
    let findObjectAtPoint = pos => {
       for (let n = 0 ; n < cs.objects.length ; n++)
@@ -335,6 +348,8 @@ color *= .5
          }
       return -1;
    }
+
+   // FIND AN OBJECT GIVEN ITS UNIQUE ID.
 
    let findObjectIndexFromID = id => {
       for (let n = 0 ; n < cs.objects.length ; n++)
@@ -352,6 +367,8 @@ color *= .5
    }
    let mx, my;
 
+   // FOR FAKE MODE, CONVERT FROM MOUSE COORDINATES TO A POINT IN SPACE.
+
    const sw = window.screen.width, sh = window.screen.height;
 
    let toScreen = e => 
@@ -360,6 +377,8 @@ color *= .5
          -1.44 * (e.clientY- 70 - sh/2) / (sw) + 1.3, 0 ]
       : [ 1.6 * (e.clientX - sw/2) / sw,
          -1.6 * (e.clientY - sh/2) / sw + 1.29, 0 ];
+
+   // USE COMPUTER TRACKPAD TO MAKE STROKES THAT ARE "HOT KEY" GESTURES.
 
    window.mousedown = e => {
       mx = virtualCursorIsOn(canvas) ? canvas.vc.x : e.clientX;
@@ -398,6 +417,9 @@ color *= .5
       keyDown[e.code] = false;
       let setAction = action => cs.action = action == cs.action ? null : action;
       let xf = m => cs.viewMatrix = cg.mMultiply(cs.viewMatrix, m);
+
+      // KEY EVENTS WHILE ALT KEY IS PRESSED ARE HOT KEY COMMANDS.
+
       if (keyDown.AltLeft || keyDown.AltRight) {
          switch (e.code) {
          case 'ArrowDown' : loadLastSlide() ; break;
@@ -420,6 +442,9 @@ color *= .5
          case 'Space'     : release(); break;
          }
       }
+
+      // ALL OTHER KEYSTROKES ARE SENT TO THE SELECTED OBJECT AS TEXT.
+
       else if (cs.selected >= 0) {
          let obj = cs.objects[cs.selected];
          if (obj.form == 'textWindow') {
@@ -445,6 +470,8 @@ color *= .5
       isDirty = true;
    }
 
+   // HANDLE USING ARROW KEYS TO MOVE TEXT UP OR DOWN BY ONE TEXT LINE.
+
    let textUp = (text, i) => {
       let j, k;
       for (j = i ; j > 0 && text.charAt(j-1) != '\n' ; j--) ;
@@ -462,6 +489,8 @@ color *= .5
       return k + Math.min(i-j, l-k);
    }
 
+   // THE MAIN ANIMATION LOOP
+
    let isFinger = false, finger = [0,0,0];
 
    model.animate(() => {
@@ -470,7 +499,7 @@ color *= .5
 
       if (! isHeadset) {
 
-         // GET USER'S FINGER POSITION FROM HEADSET
+         // PROCESS THE USER'S FINGER POSITION FETCHED FROM THE HEADSET.
 
          if (isFinger = clients.length > 1) {
             let headsetID = clients[clients[0] == clientID ? 1 : 0];
@@ -481,7 +510,7 @@ color *= .5
 
          move();
 
-         // SHOW THE CURRENT LECTURE SLIDE IN THE BACKGROUND
+         // SHOW THE CURRENT LECTURE SLIDE IN THE BACKGROUND.
 
          if (slidesList && slides.length == 1) {
             let slideNames = slidesList.split('\n');
@@ -496,15 +525,15 @@ color *= .5
             slide.isPlaced = true;
          }
 
-         // WHEN A DRAWING IS FINISHED, IT MORPHS INTO ITS TARGET SHAPE
+         // WHEN A DRAWING IS FINISHED, MORPH IT INTO ITS TARGET SHAPE.
 
          if (ST && cs.action == 'morph') {
             let prevTimer = timer;
             timer += 1.8 * model.deltaTime;
             if (timer < 1)                           // MORPH AFTER RECOGNIZING
                cs.strokes = matchCurves.mix(ST[0], ST[1], cg.ease(timer));
-            else {                                   // ANIMATE AFTER MORPHING
-               let glyph = matchCurves.glyph(ST[2]);
+            else {
+               let glyph = matchCurves.glyph(ST[2]); // ANIMATE AFTER MORPHING
                if (glyph.code) {
                   if (prevTimer < 1)
                      timer = 1;
@@ -516,7 +545,7 @@ color *= .5
             isDirty = true;
          }
 
-         // FOLLOW ALL ACTIVE LINKS AND ACT ON THEM
+         // FOLLOW ALL ACTIVE LINKS AND ACT ON THEM.
 
          for (let n = 0 ; n < cs.objects.length ; n++)
             cs.objects[n].input = [];
@@ -536,19 +565,19 @@ color *= .5
             }
          }
 
-         // IF LOCAL STATE CHANGES, FORCE SYNCHRONIZATION WITH HEADSET
+         // IF SCENE STATE CHANGES, FORCE SYNCHRONIZATION BETWEEN COMPUTER AND HEADSET.
 
          if (isDirty) {
             server.broadcastGlobal('cs');
             isDirty = false;
          }
 
-         // ENSURE SCENE STATE BETWEEN COMPUTER AND HEADSET REMAINS SYNCHRONIZED
+         // SYNCHRONIZE SCENE STATE ON HEADSET WITH SCENE STATE ON THE COMPUTER.
 
          cs = server.synchronize('cs');
       }
 
-      // ON THE HEADSET DISPLAY ANY HELPFUL MESSAGES FOR THE PRESENTER
+      // ON THE HEADSET DISPLAY ANY HELPFUL MESSAGES FOR THE PRESENTER.
 
       if (isHeadset || fakeXR) {
          while (messages.nChildren() > 0)
@@ -563,12 +592,14 @@ color *= .5
                         : cs.action).color(.5,.75,1);
       }
 
+      // SET THE VIEWPOINT INTO THE SCENE ON THE COMPUTER.
+
       if (! isHeadset) {
          let s = videoAspectRatio > 1.5 ? 3 : 2;
          scene.identity().move(0,-1,0).scale(s,s,-1).move(cs.offset);
       }
 
-      // EVERY ANIMATION FRAME, REBUILD THE USER'S DRAWING FROM THE SCENE STATE
+      // AT EVERY ANIMATION FRAME, REBUILD THE USER'S DRAWING FROM THE SCENE STATE.
 
       while (strokes.nChildren() > 0)
          strokes.remove(0);
@@ -582,7 +613,7 @@ color *= .5
                stroke.flag('uCharcoal');
          }
 
-      // DISPLAY ALL OBJECTS, REBUILDING FROM THE SCENE STATE
+      // DISPLAY ALL OBJECTS, REBUILDING FROM THE SCENE STATE.
 
       while(objects.nChildren() > 0)
          objects.remove(0);
@@ -608,10 +639,10 @@ color *= .5
                for (let col=0 ; col <= lines[row].length ; col++, i++)
                   if (i == index) {
                      let cursor = object.add().color(1,0,0).move((2*col+1)/30-1, 1-(2*row+1)/15, 0).scale(1/30, 1/15, 1/3000);
-		     cursor.add('cube').move(-1,0,0).scale(.2,1.1,1);
-		     cursor.add('cube').move( 1,0,0).scale(.2,1.1,1);
-		     cursor.add('cube').move(0,-1,0).scale(1,.1,1);
-		     cursor.add('cube').move(0, 1,0).scale(1,.1,1);
+                     cursor.add('cube').move(-1,0,0).scale(.2,1.1,1);
+                     cursor.add('cube').move( 1,0,0).scale(.2,1.1,1);
+                     cursor.add('cube').move(0,-1,0).scale(1,.1,1);
+                     cursor.add('cube').move(0, 1,0).scale(1,.1,1);
                      break loop;
                   }
             }
@@ -634,9 +665,9 @@ color *= .5
                C = cg.scale(C,.02);
                B = cg.subtract(B,cg.scale(D,.7));
                let vertexData = [
-                  [B[0]-C[0],B[1]-C[1],B[2]-C[2], 0,0,1, 0,0],
-                  [B[0]+D[0],B[1]+D[1],B[2]+D[2], 0,0,1, 0,0],
-                  [B[0]+C[0],B[1]+C[1],B[2]+C[2], 0,0,1, 0,0],
+                  [B[0]-C[0], B[1]-C[1], B[2]-C[2],  0,0,1,  0,0],
+                  [B[0]+D[0], B[1]+D[1], B[2]+D[2],  0,0,1,  0,0],
+                  [B[0]+C[0], B[1]+C[1], B[2]+C[2],  0,0,1,  0,0],
                ];
                clay.defineMesh('arrowHead'+n, clay.trianglesMesh(vertexData));
                object.add('arrowHead'+n);
@@ -669,11 +700,11 @@ color *= .5
                .color(obj.color);
       }
 
-      // IF THERE IS A SELECTED OBJECT, HIGHLIGHT IT FOR THE PRESENTER
+      // IF THERE IS A SELECTED OBJECT, HIGHLIGHT IT FOR THE PRESENTER.
 
       if (isHeadset || fakeXR) {
          let highlight = (n, color) => {
-	    if (n >= 0) {
+            if (n >= 0) {
                let obj = cs.objects[n];
                objects.add('cube').move(obj.move)
                                   .turnY(obj.yaw)
@@ -681,28 +712,14 @@ color *= .5
                                   .scale(cg.scale(obj.scale,1.05))
                                   .color(color).dull()
                                   .opacity(.5);
-	    }
-	 }
-	 highlight(cs.clicked , [10,0,0]);
-	 highlight(cs.selected, [10,10,10]);
+            }
+         }
+         highlight(cs.clicked , [10,0,0]);   // FIRST CLICK HIGHLIGHTS IN RED.
+         highlight(cs.selected, [10,10,10]); // SELECTED OBJECT HIGHLIGHTS IN WHITE.
       }
    });
 
-   // TRANSFORM THE VIRTUAL WORLD COORDINATES
-
-   let transformWorldCoords = m => { 
-      worldCoords = cg.mMultiply(worldCoords, m);
-      clay.root().setMatrix(worldCoords); 
-      clay.inverseRootMatrix = cg.mInverse(worldCoords);
-   }
-
-   let setWorldCoords = m => { 
-      worldCoords = m.slice();
-      clay.root().setMatrix(worldCoords); 
-      clay.inverseRootMatrix = cg.mInverse(worldCoords);
-   }
-
-   // PAD A MULTILINE TEXT STRING TO SPECIFIED COLS x ROWS
+   // UTILITY FUNCTION TO PAD A MULTILINE TEXT STRING TO SPECIFIED COLS x ROWS.
 
    let padText = (text, nCols=1, nRows=1) => {
       if (text == null || text.length == 0)
