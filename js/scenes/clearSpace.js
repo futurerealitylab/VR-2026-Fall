@@ -9,7 +9,7 @@ let sequence = 'slidesKen';
 
 // THE USER SELECTS A MODIFY MODE BY SWIPING IN A COMPASS DIRECTION.
 
-const MOVE=_E, SCALE=_N, ROTATE=_W, DELETE=_SW, COLOR=_S;
+const MOVE=_E, SCALE=_N, ROTATE=_W, DELETE=_SW, COLOR=_S, CLEAR=_SE;
 
 // INITIAL SHARED STATE BETWEEN COMPUTER AND HEADSET CLIENTS.
 
@@ -28,6 +28,8 @@ let initState = () => {
 initState();
 
 export const init = async model => {
+
+   clay.handsWidget.hide();
 
    // LOAD THE PRESENTER'S SLIDE DECK DESCRIPTION FILE.
 
@@ -148,7 +150,8 @@ color *= .5
    // CREATE THE SCENE'S ROOT OBJECT AND ITS TOP LEVEL SUB-OBJECTS.
 
    let scene    = model.add();
-   let messages = scene.add().move(0,1.8,0).scale(.02);
+   let messages = scene.add().move(0,1.8,0).scale(.02)
+                       .color(isHeadset ? [1,1,1] : [0,0,0]);
    let strokes  = scene.add().dull();
    let objects  = scene.add();
 
@@ -203,6 +206,11 @@ color *= .5
       if (cs.selected >= 0) {
          let motion = cg.subtract(finger, prevFinger);
          switch (cs.action) {
+	    case CLEAR:
+	    {
+	       initState();
+            }
+	    break;
             case COLOR:
             {
                let obj = cs.objects[cs.selected];
@@ -229,17 +237,17 @@ color *= .5
                obj.move = cg.add(obj.move, motion);
             }
             break;
-            case SCALE:
-            {
-               let obj = cs.objects[cs.selected];
-               obj.scale = cg.scale(obj.scale, 1 + 2 * motion[1]);
-            }
-            break;
             case ROTATE:
             {
                let obj = cs.objects[cs.selected];
                obj.yaw   -= 4 * motion[0];
                obj.pitch += 4 * motion[1];
+            }
+            break;
+            case SCALE:
+            {
+               let obj = cs.objects[cs.selected];
+               obj.scale = cg.scale(obj.scale, 1 + 2 * motion[1]);
             }
             break;
          }
@@ -619,7 +627,7 @@ color *= .5
                         : cs.action == SCALE  ? 'scale'
                         : cs.action == ROTATE ? 'rotate'
                         : cs.action == null   ? ''
-                        : cs.action).color(.5,.75,1);
+                        : cs.action);
       }
 
       // SET THE VIEWPOINT INTO THE SCENE FOR THE COMPUTER CLIENT
@@ -644,7 +652,7 @@ color *= .5
          if (cs.strokes[n].length >= 2) {
             let stroke = strokes.add(clay.ribbonForm(cs.strokes[n],
                                 (isCharcoal ? .016 : .006) * (1-morphTime), 'stroke'+n))
-                                .color(isCharcoal ? objectColor : [0,0,0]);
+                                .color(isCharcoal ? objectColor : [1,1,1]);
             if (isCharcoal)
                stroke.flag('uCharcoal');
          }
@@ -664,7 +672,8 @@ color *= .5
 
             // SHOW TEXT
 
-            object.addText(padText(text,30,15)).move(0,1,0).scale(1/15);
+            object.addText(padText(text,30,15)).move(0,1,0).scale(1/15)
+	          .color(isHeadset ? [1,1,1] : [0,0,0]);
 
             // SHOW CURSOR
 
@@ -691,8 +700,8 @@ color *= .5
          case 'link':
             let path = createLinkPath(obj);
             if (path.length >= 2) {
-               object.color(0,0,0).dull();
-               object.add(clay.ribbonForm(path, .005, 'link'+n));
+               object.add(clay.ribbonForm(path, .005, 'link'+n))
+	             .color(isHeadset ? [10,10,10] : [0,0,0]);
                let A = path[path.length-2];
                let B = path[path.length-1];
                let D = cg.normalize(cg.subtract(B,A));
@@ -706,7 +715,8 @@ color *= .5
                   [B[0]+C[0], B[1]+C[1], B[2]+C[2],  0,0,1,  0,0],
                ];
                clay.defineMesh('arrowHead'+n, clay.trianglesMesh(vertexData));
-               object.add('arrowHead'+n);
+               object.add('arrowHead'+n)
+	             .color(isHeadset ? [10,10,10] : [0,0,0]);
             }
             break;
          default:

@@ -759,8 +759,9 @@ vec3 lighting_contribution(
     }
 
     if (uText == 1) {
-       opacity = texture(uSampler[15],uv).r < .5 ? 1. : .2;
-       color = vec3(0.);
+       vec4 T = texture(uSampler[15],uv);
+       opacity = T.r < .5 ? 1. : .2;
+       color = 5. * ambient;
     }
 
     if (uCharcoal == 1) {

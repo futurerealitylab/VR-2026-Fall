@@ -9,6 +9,7 @@ export function HandsWidget(widgets) {
    let isVisible = false;
    this.setVisible = isTrue => hands.opacity(isVisible = isTrue ? 1 : .4);
 
+   this.hide = () => hands.opacity(.001);
    this.visible = (hand, t) => { }
    this.point = { left: 0, right: 0 };
    this.pinch = { left: 0, right: 0 };
