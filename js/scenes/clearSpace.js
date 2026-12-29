@@ -2,19 +2,16 @@ import * as cg from '../render/core/cg.js';
 import { videoBackground2 } from '../render/core/videoBackground2.js';
 import { MatchCurves } from '../render/core/matchCurves3D.js';
 import { curve } from '../render/core/curve.js';
-import { virtualCursorOn, virtualCursorIsOn } from '../util/virtualCursor.js';
 
 const _E=1, _NE=2, _N=3, _NW=4, _W=5, _SW=6, _S=7, _SE=8; // 8 COMPASS DIRECTIONS
 
 let sequence = 'slidesKen';
 
-virtualCursorOn(canvas);
-
 // THE USER SELECTS A MODIFY MODE BY SWIPING IN A COMPASS DIRECTION.
 
 const MOVE=_E, SCALE=_N, ROTATE=_W, DELETE=_SW, COLOR=_S;
 
-// INITIAL SHARED STATE BETWEEN COMPUTER AND HEADSEt CLIENTS.
+// INITIAL SHARED STATE BETWEEN COMPUTER AND HEADSET CLIENTS.
 
 let initState = () => {
    let offset = window.cs ? cs.offset : [0,0,0];
@@ -53,10 +50,12 @@ export const init = async model => {
    if (! isHeadset) {   // VIDEO WHEN IN FRONT OF A WHITE WALL OR WHITEBOARD.
       background = await videoBackground2(model);
       header.hidden = true;
-      window.isBackFace = true;
+      //window.isBackFace = true;
    }
+   if (isHeadset)
+      window.isBackFace = true;
 
-   let isDirty = false, ST = null, timer, penDown, isBgText;
+   let isDirty = false, ST = null, timer;
    let fakeXR = false, isPenDown = false;
 
    // THIS IS EXAMPLE SHADER CODE, TO GET US STARTED.
@@ -149,7 +148,7 @@ color *= .5
    // CREATE THE SCENE'S ROOT OBJECT AND ITS TOP LEVEL SUB-OBJECTS.
 
    let scene    = model.add();
-   let messages = scene.add().move(0,1,0).scale(.02);
+   let messages = scene.add().move(0,1.8,0).scale(.02);
    let strokes  = scene.add().dull();
    let objects  = scene.add();
 
@@ -217,7 +216,10 @@ color *= .5
                let id = cs.objects[cs.selected].id;
                cs.objects.splice(cs.selected, 1);
                removeLinksToID(id);
-               cs.selected = -1;
+	       let n = cs.objects.length - 1;
+	       while (n >= 0 && cs.objects[n].form == 'link')
+	          n--;
+               cs.selected = n;
                cs.action = null;
             }
             break;
@@ -236,8 +238,8 @@ color *= .5
             case ROTATE:
             {
                let obj = cs.objects[cs.selected];
-               obj.yaw   += 4 * motion[0];
-               obj.pitch -= 4 * motion[1];
+               obj.yaw   -= 4 * motion[0];
+               obj.pitch += 4 * motion[1];
             }
             break;
          }
@@ -255,9 +257,10 @@ color *= .5
          dragCount = 0;
       }
       else {
+         drawing = [finger];
          cs.action = 'draw';
          cs.strokes.length = 0;
-         cs.strokes.push([finger]);
+         cs.strokes[0] = drawing;
          morphTime = 0;
       }
       isDirty = true;
@@ -275,7 +278,8 @@ color *= .5
          dragCount++;
       }
       else
-         cs.strokes[0].push(finger);
+         cs.strokes[0] = drawing;
+
       isDirty = true;
    }
    let release = () => {
@@ -361,7 +365,7 @@ color *= .5
    // A CLICK (gt=0) OR A STROKE IN E,NE,N,NW,W,SW,S,SE (gt=1-8).
 
    let parseGesture = (dx,dy) => {
-      if (dx*dx + dy*dy < 10*10)
+      if (dx*dx + dy*dy < .01*.01)
          return null;
       return 1 + (4 * (13/8 + Math.atan2(dx,dy)/Math.PI) >> 0) % 8;
    }
@@ -371,32 +375,51 @@ color *= .5
 
    const sw = window.screen.width, sh = window.screen.height;
 
-   let toScreen = e => 
-      background.aspectRatio > 1.5 
-      ? [ 1.44 * (e.clientX-110 - sw/2) / (sw),
-         -1.44 * (e.clientY- 70 - sh/2) / (sw) + 1.3, 0 ]
-      : [ 1.6 * (e.clientX - sw/2) / sw,
-         -1.6 * (e.clientY - sh/2) / sw + 1.29, 0 ];
+   let toScreen = e => [ 3.2 * (e.clientX - sw/2) / sw,
+                        -3.2 * (e.clientY - sh/2) / sw + 1.57, 0 ];
 
    // USE COMPUTER TRACKPAD TO MAKE STROKES THAT ARE "HOT KEY" GESTURES.
 
    window.mousedown = e => {
-      mx = virtualCursorIsOn(canvas) ? canvas.vc.x : e.clientX;
-      my = virtualCursorIsOn(canvas) ? canvas.vc.y : e.clientY;
+      switch (e.button) {
+      case 0:
+         penDown();
+         break;
+      case 1:
+         break;
+      case 2:
+         mx = finger[0];
+         my = finger[1];
+         break;
+      }
    }
    window.mousemove = e => {
       if (fakeXR)
          finger = toScreen(e);
    }
    window.mouseup = e => {
-      if (fakeXR)
-         finger = toScreen(e);
-      let dx = (virtualCursorIsOn(canvas) ? canvas.vc.x : e.clientX) - mx;
-      let dy = (virtualCursorIsOn(canvas) ? canvas.vc.y : e.clientY) - my;
-      cs.action = parseGesture(dx, dy);
-      isDirty = true;
+      switch (e.button) {
+      case 0:
+         penUp();
+         break;
+      case 1:
+         break;
+      case 2:
+         cs.action = parseGesture(finger[0]-mx, my-finger[1]);
+	 isDirty = true;
+         break;
+      }
    }
    document.addEventListener('contextmenu', e => e.preventDefault());
+
+   let penDown = () => {
+       if (cs.action != 'draw' && cs.action != 'vary')
+          press();
+   }
+
+   let penUp = () => {
+      release();
+   }
 
    // RESPOND TO KEY EVENTS ON THE COMPUTER KEYBOARD
 
@@ -407,8 +430,7 @@ color *= .5
       if (keyDown.AltLeft || keyDown.AltRight) {
          switch (e.code) {
          case 'Space':
-            if (cs.action != 'draw' && cs.action != 'vary')
-               press();
+	    penDown();
             break;
          }
       }
@@ -439,7 +461,7 @@ color *= .5
          case 'KeyM'      : setAction(MOVE  ); break;
          case 'KeyR'      : setAction(ROTATE); break;
          case 'KeyS'      : setAction(SCALE ); break;
-         case 'Space'     : release(); break;
+         case 'Space'     : penUp(); break;
          }
       }
 
@@ -493,19 +515,27 @@ color *= .5
 
    let isFinger = false, finger = [0,0,0];
 
+   let drawing = [];
+
    model.animate(() => {
 
       // IF THIS IS THE COMPUTER CLIENT:
 
       if (! isHeadset) {
 
-         // PROCESS THE USER'S FINGER POSITION FETCHED FROM THE HEADSET.
+         // PROCESS THE PRESENTER'S FINGER POSITION FETCHED FROM THE HEADSET.
 
          if (isFinger = clients.length > 1) {
             let headsetID = clients[clients[0] == clientID ? 1 : 0];
             let f = clientState.finger(headsetID,'right',1);
-            if (cg.distance(f, finger) > 0)
-               finger = f;
+	    if (f) {
+	       f = [f[0],f[1],-f[2]];
+               if (cg.distance(f, finger) > 0) {
+                  finger = f;
+		  if (cs.action == 'draw')
+		     drawing.push(finger);
+               }
+            }
          }
 
          move();
@@ -592,12 +622,18 @@ color *= .5
                         : cs.action).color(.5,.75,1);
       }
 
-      // SET THE VIEWPOINT INTO THE SCENE ON THE COMPUTER.
+      // SET THE VIEWPOINT INTO THE SCENE FOR THE COMPUTER CLIENT
 
-      if (! isHeadset) {
-         let s = videoAspectRatio > 1.5 ? 3 : 2;
-         scene.identity().move(0,-1,0).scale(s,s,-1).move(cs.offset);
-      }
+      if (! isHeadset)
+         if (background.video.srcObject.getTracks()[0].label.indexOf('MacBook') >= 0)
+            scene.identity().move(0,-1.6,-1).scale(2,2,1).move(cs.offset);     // MacBook webcam
+	 else
+            scene.identity().move(0,-2.75,0).scale(2.5,2.5,1).move(cs.offset); // External camera
+
+      // SET THE VIEWPOINT INTO THE SCENE FOR THE PRESENTER'S CLIENT ON THE HEADSET.
+
+      if (isHeadset)
+         scene.identity().scale(1,1,-1);
 
       // AT EVERY ANIMATION FRAME, REBUILD THE USER'S DRAWING FROM THE SCENE STATE.
 

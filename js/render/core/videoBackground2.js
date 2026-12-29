@@ -38,7 +38,6 @@ export let videoBackground2 = async (model, dNear=2, dFar=10, isGreenScreen) => 
       `;
       model.txtrSrc(14, video);
       let ar = video.videoWidth / video.videoHeight;
-      window.videoAspectRatio = ar;
       for (let i = 0 ; i < 2 ; i++)
          webcam[i].move(0,1.6,1-d[i]).scale(16/9*d[i], 16/9*d[i]/ar, 1)
 	          .txtr(14).flag('uWebcam')
@@ -46,6 +45,7 @@ export let videoBackground2 = async (model, dNear=2, dFar=10, isGreenScreen) => 
       webcam[1].flag('uCutout');
       if (isGreenScreen)
          webcam[1].flag('uGreenScreen');
+      bgObj.video = video;
       bgObj.aspectRatio = ar;
       return bgObj;
 }
