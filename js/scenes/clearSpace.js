@@ -27,7 +27,32 @@ let initState = () => {
 
 initState();
 
+
+// UTILITY FUNCTION TO PAD A MULTILINE TEXT STRING TO SPECIFIED COLS x ROWS.
+
+let padText = (text, nCols=1, nRows=1) => {
+   if (text == null || text.length == 0)
+      return '';
+   let lines = text.split('\n');
+   for (let row = 0 ; row < lines.length ; row++)
+      while (lines[row].length < nCols)
+         lines[row] += ' ';
+   while (lines.length < nRows-1)
+      lines.push('');
+   text = '';
+   for (let row = 0 ; row < lines.length ; row++)
+      text += lines[row] + '\n';
+   return text;
+}
+
 export const init = async model => {
+
+   let modifyMenu = padText(`\
+      scale
+        |
+ turn --*-- move
+delete  |  clear
+      color`, 16, 5);
 
    clay.handsWidget.hide();
 
@@ -150,10 +175,10 @@ color *= .5
    // CREATE THE SCENE'S ROOT OBJECT AND ITS TOP LEVEL SUB-OBJECTS.
 
    let scene    = model.add();
-   let messages = scene.add().move(0,1.8,0).scale(.02)
-                       .color(isHeadset ? [1,1,1] : [0,0,0]);
    let strokes  = scene.add().dull();
    let objects  = scene.add();
+   let messages = scene.add().move(0,1.8,0).scale(.02).color(1,1,1);
+   let menus    = scene.add().color(1,1,1);
 
    // HANDLE ADVANCING THROUGH THE SLIDE DECK ON THE COMPUTER.
 
@@ -396,6 +421,8 @@ color *= .5
       case 1:
          break;
       case 2:
+         cs.showModifyMenu = true;
+	 isDirty = true;
          mx = finger[0];
          my = finger[1];
          break;
@@ -413,6 +440,7 @@ color *= .5
       case 1:
          break;
       case 2:
+         delete cs.showModifyMenu;
          cs.action = parseGesture(finger[0]-mx, my-finger[1]);
 	 isDirty = true;
          break;
@@ -628,6 +656,12 @@ color *= .5
                         : cs.action == ROTATE ? 'rotate'
                         : cs.action == null   ? ''
                         : cs.action);
+
+         while (menus.nChildren() > 0)
+            menus.remove(0);
+         if (cs.showModifyMenu) {
+	    menus.addText(modifyMenu).move(0,1.6,0).scale(.01).color(10,10,10);
+	 }
       }
 
       // SET THE VIEWPOINT INTO THE SCENE FOR THE COMPUTER CLIENT
@@ -764,22 +798,5 @@ color *= .5
          highlight(cs.selected, [10,10,10]); // SELECTED OBJECT HIGHLIGHTS IN WHITE.
       }
    });
-
-   // UTILITY FUNCTION TO PAD A MULTILINE TEXT STRING TO SPECIFIED COLS x ROWS.
-
-   let padText = (text, nCols=1, nRows=1) => {
-      if (text == null || text.length == 0)
-         return '';
-      let lines = text.split('\n');
-      for (let row = 0 ; row < lines.length ; row++)
-         while (lines[row].length < nCols)
-            lines[row] += ' ';
-      while (lines.length < nRows-1)
-         lines.push('');
-      text = '';
-      for (let row = 0 ; row < lines.length ; row++)
-         text += lines[row] + '\n';
-      return text;
-   }
 }
 
