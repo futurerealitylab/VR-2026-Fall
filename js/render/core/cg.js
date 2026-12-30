@@ -122,6 +122,23 @@
       return textOut;
    }
 
+   // Pad multi-line text to a specified number of cols and rows.
+
+   export let padText = (text, nCols=1, nRows=1) => {
+      if (text == null || text.length == 0)
+         return '';
+      let lines = text.split('\n');
+      for (let row = 0 ; row < lines.length ; row++)
+         while (lines[row].length < nCols)
+            lines[row] += ' ';
+      while (lines.length < nRows-1)
+         lines.push('');
+      text = '';
+      for (let row = 0 ; row < lines.length ; row++)
+         text += lines[row] + '\n';
+      return text;
+   }
+
    // Rounded string representations of a floating point value
 
    export let round = (t,n) => {

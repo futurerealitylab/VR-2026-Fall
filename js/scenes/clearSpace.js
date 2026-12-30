@@ -27,27 +27,9 @@ let initState = () => {
 
 initState();
 
-
-// UTILITY FUNCTION TO PAD A MULTILINE TEXT STRING TO SPECIFIED COLS x ROWS.
-
-let padText = (text, nCols=1, nRows=1) => {
-   if (text == null || text.length == 0)
-      return '';
-   let lines = text.split('\n');
-   for (let row = 0 ; row < lines.length ; row++)
-      while (lines[row].length < nCols)
-         lines[row] += ' ';
-   while (lines.length < nRows-1)
-      lines.push('');
-   text = '';
-   for (let row = 0 ; row < lines.length ; row++)
-      text += lines[row] + '\n';
-   return text;
-}
-
 export const init = async model => {
 
-   let modifyMenu = padText(`\
+   let modifyMenu = cg.padText(`\
       scale
         |
  turn --*-- move
@@ -719,7 +701,7 @@ color *= .5
 
             // SHOW TEXT
 
-            object.addText(padText(text,30,15)).move(0,1,0).scale(1/15)
+            object.addText(cg.padText(text,30,15)).move(0,1,0).scale(1/15)
 	          .color(isHeadset ? [1,1,1] : [0,0,0]);
 
             // SHOW CURSOR
