@@ -362,7 +362,9 @@ color *= .5
       // FINISHED DRAWING A STROKE. MORPH IT INTO AN OBJECT.
 
       else {
+         console.log('GOT HERE');
          cs.clicked = -1;
+	 console.log(cs.strokes);
          ST = matchCurves.recognize(cs.strokes);
          cs.action = 'morph';
          timer = 0;
@@ -414,8 +416,12 @@ color *= .5
    // USE COMPUTER TRACKPAD TO MAKE STROKES THAT ARE "HOT KEY" GESTURES.
 
    window.mousedown = e => {
+      if (fakeXR)
+         finger = toScreen(e);
       switch (e.button) {
       case 0:
+         if (fakeXR)
+	    drawing = [ finger ];
          penDown();
          break;
       case 1:
@@ -429,12 +435,19 @@ color *= .5
       }
    }
    window.mousemove = e => {
-      if (fakeXR)
+      if (fakeXR) {
          finger = toScreen(e);
+	 if (cs.action == 'draw')
+	    drawing.push(finger);
+      }
    }
    window.mouseup = e => {
+      if (fakeXR)
+         finger = toScreen(e);
       switch (e.button) {
       case 0:
+         if (fakeXR)
+	    drawing.push(finger);
          penUp();
          break;
       case 1:
@@ -686,7 +699,7 @@ color *= .5
          if (cs.strokes[n].length >= 2) {
             let stroke = strokes.add(clay.ribbonForm(cs.strokes[n],
                                 (isCharcoal ? .016 : .006) * (1-morphTime), 'stroke'+n))
-                                .color(isCharcoal ? objectColor : [1,1,1]);
+                                .color(isCharcoal ? objectColor : fakeXR ? [0,0,0] : [1,1,1]);
             if (isCharcoal)
                stroke.flag('uCharcoal');
          }
