@@ -728,25 +728,9 @@ color *= .5
             break;
          case 'link':
             let path = createLinkPath(obj);
-            if (path.length >= 2) {
-               object.add(clay.ribbonForm(path, .005, 'link'+n))
+            if (path.length >= 2)
+               object.add(clay.ribbonForm(path, .005, 'link'+n, true))
 	             .color(isHeadset ? [10,10,10] : [0,0,0]);
-               let A = path[path.length-2];
-               let B = path[path.length-1];
-               let D = cg.normalize(cg.subtract(B,A));
-               let C = cg.normalize(cg.cross([0,0,1],D));
-               D = cg.scale(D,.03);
-               C = cg.scale(C,.02);
-               B = cg.subtract(B,cg.scale(D,.7));
-               let vertexData = [
-                  [B[0]-C[0], B[1]-C[1], B[2]-C[2],  0,0,1,  0,0],
-                  [B[0]+D[0], B[1]+D[1], B[2]+D[2],  0,0,1,  0,0],
-                  [B[0]+C[0], B[1]+C[1], B[2]+C[2],  0,0,1,  0,0],
-               ];
-               clay.defineMesh('arrowHead'+n, clay.trianglesMesh(vertexData));
-               object.add('arrowHead'+n)
-	             .color(isHeadset ? [10,10,10] : [0,0,0]);
-            }
             break;
          default:
             object.add(obj.form);

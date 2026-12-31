@@ -552,7 +552,7 @@ export function Clay(gl, canvas) {
 
    this.textShader = obj => obj.txtr(15).flag('uText');
 
-   this.ribbonForm = (p, r=.01, id='') => {
+   this.ribbonForm = (p, r=.01, id='', arrow) => {
       let form = id + ':' + p.length;
       let vertexData = [], y = [], z = [];
       for (let n = 0 ; n < p.length ; n++) {
@@ -566,6 +566,18 @@ export function Clay(gl, canvas) {
          let v01 = [ cg.add     (p[n  ], y[n  ]), z[n  ], 0,1 ].flat();
          let v11 = [ cg.add     (p[n+1], y[n+1]), z[n+1], 0,1 ].flat();
          vertexData.push(v01,v10,v00, v01,v11,v10);
+      }
+      if (arrow) {
+         let A = p[p.length-2];
+         let B = p[p.length-1];
+         let D = cg.normalize(cg.subtract(B,A));
+         let C = cg.normalize(cg.cross([0,0,1],D));
+         D = cg.scale(D, 6 * r);
+         C = cg.scale(C, 4 * r);
+         B = cg.subtract(B,cg.scale(D,.7));
+         vertexData.push( [B[0]-C[0], B[1]-C[1], B[2]-C[2],  0,0,1,  0,0],
+                          [B[0]+D[0], B[1]+D[1], B[2]+D[2],  0,0,1,  0,0],
+                          [B[0]+C[0], B[1]+C[1], B[2]+C[2],  0,0,1,  0,0] );
       }
       clay.defineMesh(form, clay.trianglesMesh(vertexData));
       return form;
