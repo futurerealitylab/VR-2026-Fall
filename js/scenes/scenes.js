@@ -28,6 +28,7 @@ export default () => {
             { name: "strokes"    , path: "./strokes.js"    , public: true },
             { name: "skylight"   , path: "./skylight.js"   , public: true },
             { name: "clearSpace" , path: "./clearSpace.js" , public: true },
+            { name: "radialMenu" , path: "./radialMenuTest.js" , public: true },
       ]
    };
 }
