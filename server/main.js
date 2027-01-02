@@ -381,7 +381,7 @@ try {
 }
 
 // START THE HTTP OR HTTPS SERVER
-server.listen(parseInt(port, 10), function() {
+server.listen(parseInt(port, 10), "0.0.0.0", function() {
    let mode = process.argv[4] == 'https' ? 'HTTPS' : 'HTTP';
    console.log(mode + " server listening on port %d", server.address().port);
 
